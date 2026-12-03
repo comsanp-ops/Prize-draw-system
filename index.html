@@ -28,10 +28,10 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
 
-  <!-- ตั้งค่าตัวเชื่อมต่อ API (รองรับทั้ง GitHub Pages ผ่าน fetch() และ Google Apps Script) -->
+  <!-- ตั้งค่าตัวเชื่อมต่อ API (รองรับทั้ง GitHub Pages ผ่าน fetch() และ Google Apps Script โดยตรง) -->
   <script>
     // URL ของ Google Apps Script Web App ที่ทำหน้าที่เป็น Backend API
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzREdelrZFCchy9egjP9XfK4IXwub_JwnKFn-K7HKj8kvH3v1kUBGBXgWzr-2R9RCigZA/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwcOMnVTHYus8o-aylsfct66-Otl0aKy2DHSd9RaAn4P9-AvybfL0JFgqVQSBEFmW28EA/exec';
 
     // อ่านค่า URL Parameters (?mode=public&day=YYYY-MM-DD&code=XXXXXX) จากเบราว์เซอร์โดยตรง
     (function initClientUrlParams() {
@@ -43,7 +43,7 @@
       };
     })();
 
-    // ตัวกลางจำลอง google.script.run ให้วิ่งผ่าน fetch() ไปยัง doPost(e) เมื่อรันบน GitHub Pages
+    // ตัวกลางจำลอง google.script.run ให้วิ่งผ่าน fetch() ไปยัง doPost(e) เมื่อโฮสต์บน GitHub Pages
     (function initGasFetchBridge() {
       if (window.google && window.google.script && window.google.script.run) {
         return; // กำลังรันใน Google Apps Script โดยตรง ใช้ native google.script.run
@@ -1940,9 +1940,9 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold mb-1">1. ลิงก์หลักของ Web App</label>
+              <label class="block text-xs font-bold mb-1">1. ลิงก์หลักของหน้าเว็บ (GitHub Pages / Web App)</label>
               <input type="url" id="adminWebAppUrlInput" oninput="generateEventPosterQr()"
-                     placeholder="https://script.google.com/macros/s/.../exec"
+                     placeholder="https://username.github.io/repo/"
                      class="theme-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-mono" />
             </div>
             <div>
@@ -2639,10 +2639,13 @@
     function downloadSiamseeImage() {
       const card = document.getElementById('siamsee-result-card');
       html2canvas(card, { scale: 2, backgroundColor: null }).then((canvas) => {
+        const dataUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
         link.download = 'เซียมซีงานวัดประจำวัน.png';
-        link.href = canvas.toDataURL('image/png');
+        link.href = dataUrl;
+        document.body.appendChild(link);
         link.click();
+        document.body.removeChild(link);
       });
     }
 
@@ -5054,10 +5057,13 @@
       const posterEl = document.getElementById('event-qr-poster-card');
       if (!posterEl) return;
       html2canvas(posterEl, { scale: 2.5, backgroundColor: null }).then((canvas) => {
+        const dataUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
         link.download = 'ป้ายสแกนQR_ลงทะเบียนงานวัด.png';
-        link.href = canvas.toDataURL('image/png');
+        link.href = dataUrl;
+        document.body.appendChild(link);
         link.click();
+        document.body.removeChild(link);
       });
     }
 
