@@ -2,7 +2,7 @@
 <html lang="th" data-theme="temple" data-font="normal">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ระบบลงทะเบียนและสุ่มรางวัลงานวัด</title>
 
   <!-- Google Fonts: Prompt (UI) & Sarabun (A4 Report) -->
@@ -30,10 +30,8 @@
 
   <!-- ตั้งค่าตัวเชื่อมต่อ API (รองรับทั้ง GitHub Pages ผ่าน fetch() และ Google Apps Script โดยตรง) -->
   <script>
-    // URL ของ Google Apps Script Web App ที่ทำหน้าที่เป็น Backend API
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwcOMnVTHYus8o-aylsfct66-Otl0aKy2DHSd9RaAn4P9-AvybfL0JFgqVQSBEFmW28EA/exec';
 
-    // อ่านค่า URL Parameters (?mode=public&day=YYYY-MM-DD&code=XXXXXX) จากเบราว์เซอร์โดยตรง
     (function initClientUrlParams() {
       const sp = new URLSearchParams(window.location.search);
       window.__SERVER_URL_PARAMS__ = {
@@ -43,10 +41,9 @@
       };
     })();
 
-    // ตัวกลางจำลอง google.script.run ให้วิ่งผ่าน fetch() ไปยัง doPost(e) เมื่อโฮสต์บน GitHub Pages
     (function initGasFetchBridge() {
       if (window.google && window.google.script && window.google.script.run) {
-        return; // กำลังรันใน Google Apps Script โดยตรง ใช้ native google.script.run
+        return;
       }
 
       const createRunner = (onSuccess, onFailure) => {
@@ -93,11 +90,20 @@
 
   <style>
     /* ========================================================================
-       1. ระบบปรับขนาดตัวอักษรเพื่อผู้สูงอายุ (Accessibility Font Scaling)
+       1. ระบบปรับขนาดตัวอักษรเพื่อผู้สูงอายุ & Responsive Base Rules
        ======================================================================== */
     html[data-font="normal"] { font-size: 16px; }
-    html[data-font="large"]  { font-size: 18.5px; }
-    html[data-font="xlarge"] { font-size: 21px; }
+    html[data-font="large"]  { font-size: 18px; }
+    html[data-font="xlarge"] { font-size: 20px; }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
 
     body {
       font-family: 'Prompt', sans-serif;
@@ -105,6 +111,46 @@
       -webkit-tap-highlight-color: transparent;
       position: relative;
       overflow-x: hidden;
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    @media (min-width: 768px) {
+      body {
+        padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+      }
+      body.staff-mode-active {
+        padding-bottom: 2.5rem;
+      }
+    }
+
+    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องกรอกข้อมูล และเพิ่มความลื่นไหลของการแตะบนหน้าจอสัมผัส */
+    input, select, textarea {
+      font-size: 16px;
+    }
+
+    button, a, label {
+      touch-action: manipulation;
+    }
+
+    /* ปรับขนาดหน้าต่างแจ้งเตือน SweetAlert2 ให้พอดีกับหน้าจอมือถือ แท็บเล็ต และคอมพิวเตอร์ */
+    .swal2-popup {
+      max-width: calc(100vw - 1.5rem) !important;
+      border-radius: 1.5rem !important;
+      font-family: 'Prompt', sans-serif !important;
+    }
+
+    @media (min-width: 768px) {
+      body {
+        padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+      }
+      body.staff-mode-active {
+        padding-bottom: 2.5rem;
+      }
+    }
+
+    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องกรอกข้อมูล */
+    input, select, textarea {
+      font-size: 16px;
     }
 
     /* ========================================================================
@@ -216,6 +262,7 @@
       background-color: var(--bg-input);
       border: 1.5px solid var(--border-card);
       color: var(--text-main);
+      min-height: 46px;
     }
 
     .theme-input:focus {
@@ -418,11 +465,14 @@
     }
 
     /* ========================================================================
-       6. หน้าจอสุ่มรางวัลหน้าเวที (Stage Mode)
+       6. หน้าจอสุ่มรางวัลหน้าเวที (Stage Mode) รองรับทั้งมือถือ แท็บเล็ต และจอ LED
        ======================================================================== */
     body.stage-fullscreen-mode header,
     body.stage-fullscreen-mode #pennant-banner-wrapper,
-    body.stage-fullscreen-mode #public-bottom-navbar {
+    body.stage-fullscreen-mode #public-bottom-navbar,
+    body.stage-fullscreen-mode #led-marquee-container,
+    body.stage-fullscreen-mode #daily-round-banner,
+    body.stage-fullscreen-mode #citizen-staff-login-footer {
       display: none !important;
     }
 
@@ -466,6 +516,14 @@
       box-shadow: inset 0 10px 25px rgba(0, 0, 0, 0.8), 0 0 25px rgba(251, 191, 36, 0.3);
       position: relative;
       z-index: 2;
+    }
+
+    .stage-fluid-ticket {
+      font-size: clamp(1.35rem, 3.2vw, 2.35rem);
+    }
+
+    .stage-fluid-name {
+      font-size: clamp(1.85rem, 5.2vw, 4.25rem);
     }
 
     @keyframes countdownPop {
@@ -570,25 +628,25 @@
     }
   </style>
 </head>
-<body class="pb-24">
+<body>
 
   <!-- ========================================================================
-       HEADER: โลโก้งานวัด, ธีม 4 โหมด, ปรับตัวอักษร & เมนู (แยกโหมดประชาชน vs เจ้าหน้าที่)
+       HEADER: รองรับทั้งจอมือถือ แท็บเล็ต และคอมพิวเตอร์ (max-w-7xl)
        ======================================================================== -->
   <header class="sticky top-0 z-40 border-b shadow-lg" style="background-color: var(--nav-bg); border-color: var(--border-card);">
-    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
         <!-- โลโก้และชื่องานวัด -->
-        <div class="flex items-center gap-2.5 min-w-0 flex-1">
-          <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+        <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
                style="background: linear-gradient(135deg, #fde047, #f59e0b, #b45309); color: #2b0707;">
             <i class="fa-solid fa-dharmachakra text-xl sm:text-2xl"></i>
           </div>
           <div class="min-w-0">
-            <h1 id="header-event-name" class="font-extrabold text-sm sm:text-base leading-tight truncate">
+            <h1 id="header-event-name" class="font-extrabold text-sm sm:text-base lg:text-lg leading-tight truncate">
               กำลังโหลดข้อมูลงานวัด...
             </h1>
-            <div class="flex items-center gap-2 text-xs mt-0.5" style="color: var(--text-subtle);">
+            <div class="flex flex-wrap items-center gap-2 text-xs mt-0.5" style="color: var(--text-subtle);">
               <span id="header-thai-date"><i class="fa-regular fa-calendar mr-1"></i>--/--/----</span>
               <span id="header-reg-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-pulse"></span>เปิดลงทะเบียน
@@ -598,30 +656,30 @@
         </div>
 
         <!-- ปุ่มสลับธีม 4 โหมด, ปรับขนาดตัวอักษร & สวิตช์ลดแอนิเมชัน -->
-        <div class="flex items-center gap-1.5 shrink-0">
-          <div class="flex rounded-lg p-0.5 border" style="background-color: var(--bg-input); border-color: var(--border-card);" title="เปลี่ยนโหมดสีหน้าจอ">
-            <button type="button" onclick="setTheme('temple')" id="btn-theme-temple" class="px-2 py-1 rounded-md text-xs font-medium transition" title="ธีมงานวัดทอง-แดง">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <div class="flex rounded-xl p-0.5 sm:p-1 border" style="background-color: var(--bg-input); border-color: var(--border-card);" title="เปลี่ยนโหมดสีหน้าจอ">
+            <button type="button" onclick="setTheme('temple')" id="btn-theme-temple" class="min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition" title="ธีมงานวัดทอง-แดง">
               <i class="fa-solid fa-torii-gate"></i>
             </button>
-            <button type="button" onclick="setTheme('neon')" id="btn-theme-neon" class="px-2 py-1 rounded-md text-xs font-medium transition" title="ธีมนีออนชิงช้าสวรรค์">
+            <button type="button" onclick="setTheme('neon')" id="btn-theme-neon" class="min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition" title="ธีมนีออนชิงช้าสวรรค์">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
             </button>
-            <button type="button" onclick="setTheme('light')" id="btn-theme-light" class="px-2 py-1 rounded-md text-xs font-medium transition" title="โหมดสว่างกลางวัน">
+            <button type="button" onclick="setTheme('light')" id="btn-theme-light" class="min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition" title="โหมดสว่างกลางวัน">
               <i class="fa-solid fa-sun"></i>
             </button>
-            <button type="button" onclick="setTheme('dark')" id="btn-theme-dark" class="px-2 py-1 rounded-md text-xs font-medium transition" title="โหมดมืดกลางคืน">
+            <button type="button" onclick="setTheme('dark')" id="btn-theme-dark" class="min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-medium transition" title="โหมดมืดกลางคืน">
               <i class="fa-solid fa-moon"></i>
             </button>
           </div>
 
-          <div class="flex rounded-lg p-0.5 border" style="background-color: var(--bg-input); border-color: var(--border-card);" title="ปรับขนาดตัวอักษร">
-            <button type="button" onclick="setFontSize('normal')" id="btn-font-normal" class="px-2 py-1 rounded-md text-xs font-bold transition">ก</button>
-            <button type="button" onclick="setFontSize('large')" id="btn-font-large" class="px-2 py-1 rounded-md text-xs font-bold transition">ก+</button>
-            <button type="button" onclick="setFontSize('xlarge')" id="btn-font-xlarge" class="px-2 py-1 rounded-md text-xs font-bold transition">ก++</button>
+          <div class="flex rounded-xl p-0.5 sm:p-1 border" style="background-color: var(--bg-input); border-color: var(--border-card);" title="ปรับขนาดตัวอักษร">
+            <button type="button" onclick="setFontSize('normal')" id="btn-font-normal" class="min-w-[32px] min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition">ก</button>
+            <button type="button" onclick="setFontSize('large')" id="btn-font-large" class="min-w-[34px] min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition">ก+</button>
+            <button type="button" onclick="setFontSize('xlarge')" id="btn-font-xlarge" class="min-w-[38px] min-h-[34px] sm:min-h-[38px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition">ก++</button>
           </div>
 
           <button type="button" onclick="toggleReducedMotion()" id="btn-motion-toggle"
-                  class="px-2.5 py-1 rounded-lg text-xs font-bold border transition flex items-center gap-1"
+                  class="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1"
                   style="background-color: var(--bg-input); border-color: var(--border-card);"
                   title="เปิด/ปิดเอฟเฟกต์แสงไฟ">
             <i class="fa-solid fa-sparkles text-amber-400"></i>
@@ -631,37 +689,37 @@
       </div>
 
       <!-- แถบเมนูนำทางเต็มรูปแบบ (แสดงเฉพาะโหมดเจ้าหน้าที่ ?mode=staff หรือเมื่อปลดล็อกสิทธิ์) -->
-      <nav id="staff-top-navbar" class="hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2.5 mt-2 border-t" style="border-color: var(--border-card);">
+      <nav id="staff-top-navbar" class="hidden flex items-center lg:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pt-2.5 mt-2.5 border-t" style="border-color: var(--border-card);">
         <button type="button" onclick="switchTab('register')" data-tab="register" data-tab-color="#f59e0b"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-ticket"></i> ลงทะเบียน
         </button>
         <button type="button" onclick="switchTab('myticket')" data-tab="myticket" data-tab-color="#eab308"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-id-card"></i> คูปอง/สะสมแต้ม
         </button>
         <button type="button" onclick="switchTab('winners')" data-tab="winners" data-tab-color="#f97316"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-trophy"></i> ประกาศผล
         </button>
         <button type="button" onclick="switchTab('dashboard', 'Staff')" data-tab="dashboard" data-tab-color="#0ea5e9"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-chart-pie"></i> สถิติงาน
         </button>
         <button type="button" onclick="switchTab('claim', 'Staff')" data-tab="claim" data-tab-color="#10b981"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-qrcode"></i> จุดรับรางวัล
         </button>
         <button type="button" onclick="switchTab('stage', 'MC')" data-tab="stage" data-tab-color="#ec4899"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-tv"></i> สุ่มหน้าเวที
         </button>
         <button type="button" onclick="switchTab('admin', 'Admin')" data-tab="admin" data-tab-color="#8b5cf6"
-                class="nav-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                class="nav-tab-btn shrink-0 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-gear"></i> แอดมิน
         </button>
         <button type="button" onclick="exitStaffModeToPublic()"
-                class="ml-auto shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:opacity-85"
+                class="ml-auto shrink-0 px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:opacity-85"
                 title="สลับกลับเป็นหน้าจอเฉพาะประชาชน">
           <i class="fa-solid fa-users-viewfinder mr-1"></i>โหมดประชาชน
         </button>
@@ -689,48 +747,48 @@
   </div>
 
   <!-- ========================================================================
-       MAIN CONTENT CONTAINER
+       MAIN CONTENT CONTAINER (Responsive max-w-7xl บน Tablet/Desktop)
        ======================================================================== -->
-  <main class="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-4">
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-4 sm:space-y-5">
 
     <!-- แถบไฟวิ่งประกาศข่าวสารหน้างาน (LED Marquee Ticker) -->
-    <div id="led-marquee-container" class="led-marquee-wrapper rounded-2xl py-2 px-3 text-xs sm:text-sm font-bold text-amber-300">
+    <div id="led-marquee-container" class="led-marquee-wrapper rounded-2xl py-2 px-3 sm:px-4 text-xs sm:text-sm font-bold text-amber-300">
       <div id="led-marquee-track" class="led-marquee-track">
         <span>🎡 ยินดีต้อนรับสู่งานวัด! สแกน QR Code ลงทะเบียนฟรี ลุ้นรับของรางวัลมากมายทุกคืน</span>
         <span class="text-cyan-300">• 🎁 1 เบอร์โทรศัพท์ / 1 สิทธิ์ต่อวัน แสดงหางบัตรดิจิทัลรับรางวัลหน้าเวที</span>
-        <span>🎡 ยินดีต้อนรับสู่งานวัด! สแกน QR Code ลงทะเบียนฟรี ลุ้นรับของรางวัลมากมายทุกคืน</span>
-      </div>
-    </div>
-
-    <!-- ป้ายระบุรอบวันชัดเจนบนหัวหน้าจอ (Daily Round Banner) -->
-    <div id="daily-round-banner" class="theme-card rounded-2xl px-4 py-3 shadow-md flex flex-wrap items-center justify-between gap-2 border-l-4"
-         style="border-left-color: var(--accent-primary);">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-calendar-day text-lg"></i>
-        </div>
-        <div>
-          <div id="daily-round-title" class="text-sm sm:text-base font-extrabold" style="color: var(--text-muted);">
-            🎡 รอบลงทะเบียน: คืนที่ 1 (กำลังโหลดวันที่...)
+        <!-- คอลัมน์ขวา (โชว์ของรางวัลคืนนี้ & กำหนดการงานวัด - Sticky บนคอมพิวเตอร์) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+          <!-- แถบโชว์เฉพาะของรางวัลคืนนี้ & รางวัลใหญ่ -->
+          <div id="prize-showcase-section" class="hidden theme-card rounded-3xl p-4 sm:p-5 shadow-lg space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-1.5" style="color: var(--text-muted);">
+                <i class="fa-solid fa-gift text-amber-400 animate-bounce"></i> ของรางวัลรอลุ้นแจกคืนนี้ & รางวัลใหญ่
+              </h3>
+              <span class="sm:hidden text-[0.7rem] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                เลื่อนดู <i class="fa-solid fa-arrow-right ml-0.5"></i>
+              </span>
+            </div>
+            <!-- สไลด์แนวนอนบนมือถือ และแสดงเป็น Grid 2 คอลัมน์บนแท็บเล็ตและคอมพิวเตอร์ -->
+            <div id="prize-showcase-track" class="flex sm:grid sm:grid-cols-2 items-stretch gap-3 overflow-x-auto sm:overflow-visible no-scrollbar pb-1"></div>
           </div>
-          <div id="daily-round-window" class="text-xs" style="color: var(--text-subtle);">
+          <div id="daily-round-window" class="text-xs sm:text-sm" style="color: var(--text-subtle);">
             เปิดรับสแกนลงทะเบียนประจำวัน
           </div>
         </div>
       </div>
-      <div id="daily-qr-token-badge" class="hidden px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
+      <div id="daily-qr-token-badge" class="hidden px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
         <i class="fa-solid fa-qrcode mr-1"></i>ยืนยัน QR ประจำวันแล้ว
       </div>
     </div>
 
     <!-- ======================================================================
-         TAB 1: หน้าลงทะเบียนรายวันสำหรับประชาชน (PUBLIC DAILY REGISTRATION)
+         TAB 1: หน้าลงทะเบียนรายวัน (Mobile 1 คอลัมน์ / Tablet & Desktop 2 คอลัมน์)
          ====================================================================== -->
     <section id="view-register" class="tab-view space-y-4">
 
-      <!-- แจ้งเตือนกรณี QR Code รายวันหมดอายุ / ลิงก์เก่า (Daily Anti-Fraud Lock) -->
-      <div id="daily-qr-expired-alert" class="hidden rounded-3xl p-5 sm:p-6 bg-red-950/90 border-2 border-red-400 text-center space-y-3 shadow-xl">
-        <div class="w-14 h-14 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mx-auto text-3xl">
+      <!-- แจ้งเตือนกรณี QR Code รายวันหมดอายุ / ลิงก์เก่า -->
+      <div id="daily-qr-expired-alert" class="hidden max-w-2xl mx-auto rounded-3xl p-5 sm:p-8 bg-red-950/90 border-2 border-red-400 text-center space-y-3.5 shadow-xl">
+        <div class="w-16 h-16 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mx-auto text-3xl">
           <i class="fa-solid fa-qrcode"></i>
         </div>
         <h3 class="text-lg sm:text-xl font-extrabold text-amber-300">กรุณาสแกน QR Code ประจำวันนี้ที่หน้างานวัด</h3>
@@ -739,225 +797,241 @@
         </p>
         <div class="pt-1">
           <button type="button" onclick="switchTab('myticket')"
-                  class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 text-red-950 shadow">
+                  class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 text-red-950 shadow">
             <i class="fa-solid fa-id-card mr-1"></i> เปิดดูคูปองเดิม / ตรวจสอบสิทธิ์ของฉัน
           </button>
         </div>
       </div>
 
-      <!-- การ์ดลงทะเบียนใน 1 คลิกสำหรับผู้ที่เคยมางานแล้ว (1-Click Daily Check-in) -->
-      <div id="one-click-checkin-card" class="hidden rounded-3xl p-5 shadow-xl border-2 border-amber-400 space-y-3.5"
-           style="background: linear-gradient(145deg, rgba(120, 20, 20, 0.95), rgba(69, 10, 10, 0.95));">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-amber-400 text-red-950 flex items-center justify-center text-xl font-black shrink-0 shadow">
-              <i class="fa-solid fa-hand-sparkles"></i>
-            </div>
-            <div>
-              <div class="text-xs font-bold text-amber-300">ยินดีต้อนรับกลับมาเที่ยวงานวัดครับ!</div>
-              <div id="returning-user-name" class="text-lg sm:text-xl font-extrabold text-white">คุณ...</div>
-              <div id="returning-user-meta" class="text-xs text-amber-200/90">เบอร์โทร • หมู่บ้าน</div>
-            </div>
-          </div>
-          <button type="button" onclick="clearSavedCitizenProfile()"
-                  class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[0.7rem] text-amber-200 font-semibold shrink-0">
-            เปลี่ยนคน / แก้ไข
-          </button>
-        </div>
+      <!-- โครงสร้างหลักหน้าลงทะเบียน: 7 คอลัมน์ซ้าย (ฟอร์ม) + 5 คอลัมน์ขวา (ของรางวัล & กำหนดการ) บนจอใหญ่ -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
 
-        <button type="button" id="btnOneClickCheckin" onclick="submitOneClickDailyCheckin()"
-                class="btn-shimmer-glow w-full py-4 px-5 rounded-2xl text-base sm:text-lg font-black text-red-950 shadow-lg flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]"
-                style="background: linear-gradient(135deg, #fde047, #f59e0b);">
-          <i class="fa-solid fa-bolt text-xl"></i>
-          <span>กดรับสิทธิ์ลุ้นรางวัลคืนนี้ทันที (1 คลิก)</span>
-        </button>
-      </div>
-
-      <!-- แถบโชว์เฉพาะของรางวัลคืนนี้ & รางวัลใหญ่ (Tonight's Prize Spotlight) -->
-      <div id="prize-showcase-section" class="hidden theme-card rounded-3xl p-4 shadow-lg space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs sm:text-sm font-extrabold flex items-center gap-1.5" style="color: var(--text-muted);">
-            <i class="fa-solid fa-gift text-amber-400 animate-bounce"></i> ของรางวัลรอลุ้นแจกคืนนี้ & รางวัลใหญ่
-          </h3>
-          <span class="text-[0.7rem] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
-            เลื่อนดูของรางวัล <i class="fa-solid fa-arrow-right ml-0.5"></i>
-          </span>
-        </div>
-        <div id="prize-showcase-track" class="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1"></div>
-      </div>
-
-      <!-- สลับโหมดเจ้าหน้าที่ลงทะเบียนแทน (แสดงเฉพาะเมื่ออยู่ในโหมด Staff) -->
-      <div id="staff-reg-mode-switcher" class="hidden theme-card rounded-2xl p-2 grid grid-cols-2 gap-2 shadow-md">
-        <button type="button" id="mode-self-btn" onclick="setRegChannel('Self')"
-                class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition theme-btn-primary shadow">
-          <i class="fa-solid fa-user-check"></i> ประชาชนลงทะเบียนเอง
-        </button>
-        <button type="button" id="mode-staff-btn" onclick="requestStaffAssistMode()"
-                class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition opacity-80 hover:opacity-100">
-          <i class="fa-solid fa-hand-holding-heart"></i> เจ้าหน้าที่ลงทะเบียนแทน
-        </button>
-      </div>
-
-      <!-- แถบแจ้งเตือนโหมด Staff Assist -->
-      <div id="staff-assist-banner" class="hidden rounded-2xl p-3.5 bg-amber-500/20 border border-amber-400 text-amber-200 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-          <i class="fa-solid fa-user-shield text-xl text-amber-400"></i>
-          <div>
-            <div class="font-bold text-amber-300">โหมดเจ้าหน้าที่ลงทะเบียนแทนผู้สูงอายุ (Staff Assist)</div>
-            <div class="opacity-90">ข้ามการตรวจ QR รายวัน GPS และเวลาปิดรับ</div>
-          </div>
-        </div>
-        <button type="button" onclick="setRegChannel('Self')" class="px-2.5 py-1 rounded-lg bg-amber-400/20 text-xs font-semibold shrink-0">
-          ออกจากโหมดนี้
-        </button>
-      </div>
-
-      <!-- การ์ดฟอร์มลงทะเบียนรายวัน -->
-      <div id="registration-form-card" class="theme-card rounded-3xl p-5 sm:p-7 shadow-xl">
-        <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
-          <div>
-            <h2 class="text-xl sm:text-2xl font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
-              <i class="fa-solid fa-star text-amber-400"></i> ลงทะเบียนรับสิทธิ์คืนนี้
-            </h2>
-            <p class="text-xs sm:text-sm mt-1" style="color: var(--text-subtle);">
-              1 เบอร์โทรศัพท์ / 1 สิทธิ์ต่อวัน • สุ่มแจกรางวัลสดหน้าเวทีทุกคืน
-            </p>
-          </div>
-
-          <!-- นาฬิกานับถอยหลังปิดรับสิทธิ์แบบเรียลไทม์ -->
-          <div id="live-countdown-box" class="text-right shrink-0 px-3.5 py-2 rounded-2xl border shadow-inner"
-               style="background-color: var(--bg-input); border-color: var(--accent-primary);">
-            <div class="text-[0.68rem] font-bold flex items-center justify-end gap-1" style="color: var(--text-subtle);">
-              <i class="fa-solid fa-stopwatch text-amber-400"></i>
-              <span>ปิดรับรอบวันนี้ในอีก (<span id="display-cutoff-time">--:--</span> น.)</span>
-            </div>
-            <div id="live-countdown-clock" class="font-mono font-black text-base sm:text-lg tracking-wider mt-0.5 text-amber-400">
-              -- : -- : --
-            </div>
-          </div>
-        </div>
-
-        <!-- สถานะ GPS (แสดงเมื่อเปิดใช้งาน Geo-Fence) -->
-        <div id="geofence-status-box" class="hidden mb-5 rounded-2xl p-3.5 border flex items-center justify-between gap-3"
-             style="background-color: var(--bg-input); border-color: var(--border-card);">
-          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-            <i id="gps-icon" class="fa-solid fa-location-crosshairs text-lg text-amber-400"></i>
-            <div>
-              <div class="font-semibold">ระบบตรวจสอบพิกัดบริเวณงานวัด</div>
-              <div id="gps-status-text" style="color: var(--text-subtle);">กำลังเตรียมตรวจสอบตำแหน่งของคุณ...</div>
-            </div>
-          </div>
-          <button type="button" onclick="fetchUserGPS(true)" class="px-3 py-1.5 rounded-xl text-xs font-semibold border hover:opacity-80 shrink-0"
-                  style="border-color: var(--border-card);">
-            <i class="fa-solid fa-rotate-right mr-1"></i>อัปเดตพิกัด
-          </button>
-        </div>
-
-        <form id="regForm" onsubmit="handleRegisterSubmit(event)" class="space-y-4">
-          <div>
-            <label for="inputFullName" class="block text-sm font-bold mb-1.5">
-              1. ชื่อ - นามสกุล <span class="text-red-400">*</span>
-            </label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
-                <i class="fa-solid fa-user"></i>
-              </span>
-              <input type="text" id="inputFullName" required placeholder="เช่น นายสมชาย ใจดี"
-                     class="theme-input w-full pl-10 pr-4 py-3.5 rounded-2xl text-base font-medium" />
-            </div>
-          </div>
-
-          <div>
-            <label for="inputPhone" class="block text-sm font-bold mb-1.5">
-              2. เบอร์โทรศัพท์มือถือ (10 หลัก) <span class="text-red-400">*</span>
-            </label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
-                <i class="fa-solid fa-mobile-screen-button"></i>
-              </span>
-              <input type="tel" id="inputPhone" required maxlength="10" inputmode="numeric"
-                     oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
-                     placeholder="08XXXXXXXX"
-                     class="theme-input w-full pl-10 pr-4 py-3.5 rounded-2xl text-lg font-bold tracking-wider" />
-            </div>
-            <p class="text-xs mt-1" style="color: var(--text-subtle);">
-              <i class="fa-solid fa-shield-halved mr-1"></i>ระบบจะจดจำข้อมูลไว้ในเครื่องนี้ เพื่อความสะดวกเมื่อมางานคืนถัดไป
-            </p>
-          </div>
-
-          <div>
-            <label for="inputVillage" class="block text-sm font-bold mb-1.5">
-              3. หมู่บ้าน / พื้นที่ที่อยู่อาศัย <span class="text-red-400">*</span>
-            </label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
-                <i class="fa-solid fa-house-chimney"></i>
-              </span>
-              <select id="inputVillage" required
-                      class="theme-input w-full pl-10 pr-4 py-3.5 rounded-2xl text-base font-medium appearance-none">
-                <option value="">-- กรุณาเลือกหมู่บ้าน / พื้นที่ --</option>
-              </select>
-              <span class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none opacity-60">
-                <i class="fa-solid fa-chevron-down"></i>
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-sm font-bold mb-2">
-              4. ช่วงอายุของท่าน <span class="text-red-400">*</span>
-            </label>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div>
-                <input type="radio" name="ageGroup" id="age1" value="ต่ำกว่า 18 ปี" class="age-radio hidden" required>
-                <label for="age1" class="theme-input block text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">ต่ำกว่า 18 ปี</label>
+        <!-- คอลัมน์ซ้าย (ฟอร์มลงทะเบียนหลัก) -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- การ์ดลงทะเบียนใน 1 คลิกสำหรับผู้ที่เคยมางานแล้ว -->
+          <div id="one-click-checkin-card" class="hidden rounded-3xl p-5 sm:p-6 shadow-xl border-2 border-amber-400 space-y-3.5"
+               style="background: linear-gradient(145deg, rgba(120, 20, 20, 0.95), rgba(69, 10, 10, 0.95));">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-amber-400 text-red-950 flex items-center justify-center text-xl font-black shrink-0 shadow">
+                  <i class="fa-solid fa-hand-sparkles"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-bold text-amber-300">ยินดีต้อนรับกลับมาเที่ยวงานวัดครับ!</div>
+                  <div id="returning-user-name" class="text-lg sm:text-xl font-extrabold text-white">คุณ...</div>
+                  <div id="returning-user-meta" class="text-xs sm:text-sm text-amber-200/90">เบอร์โทร • หมู่บ้าน</div>
+                </div>
               </div>
+              <button type="button" onclick="clearSavedCitizenProfile()"
+                      class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-amber-200 font-semibold shrink-0">
+                เปลี่ยนคน / แก้ไข
+              </button>
+            </div>
+
+            <button type="button" id="btnOneClickCheckin" onclick="submitOneClickDailyCheckin()"
+                    class="btn-shimmer-glow w-full py-4 px-5 rounded-2xl text-base sm:text-lg font-black text-red-950 shadow-lg flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]"
+                    style="background: linear-gradient(135deg, #fde047, #f59e0b);">
+              <i class="fa-solid fa-bolt text-xl"></i>
+              <span>กดรับสิทธิ์ลุ้นรางวัลคืนนี้ทันที (1 คลิก)</span>
+            </button>
+          </div>
+
+          <!-- สลับโหมดเจ้าหน้าที่ลงทะเบียนแทน (แสดงเฉพาะเมื่ออยู่ในโหมด Staff) -->
+          <div id="staff-reg-mode-switcher" class="hidden theme-card rounded-2xl p-2 grid grid-cols-2 gap-2 shadow-md">
+            <button type="button" id="mode-self-btn" onclick="setRegChannel('Self')"
+                    class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition theme-btn-primary shadow">
+              <i class="fa-solid fa-user-check"></i> ประชาชนลงทะเบียนเอง
+            </button>
+            <button type="button" id="mode-staff-btn" onclick="requestStaffAssistMode()"
+                    class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition opacity-80 hover:opacity-100">
+              <i class="fa-solid fa-hand-holding-heart"></i> เจ้าหน้าที่ลงทะเบียนแทน
+            </button>
+          </div>
+
+          <!-- แถบแจ้งเตือนโหมด Staff Assist -->
+          <div id="staff-assist-banner" class="hidden rounded-2xl p-3.5 bg-amber-500/20 border border-amber-400 text-amber-200 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+              <i class="fa-solid fa-user-shield text-xl text-amber-400"></i>
               <div>
-                <input type="radio" name="ageGroup" id="age2" value="18-25 ปี" class="age-radio hidden">
-                <label for="age2" class="theme-input block text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">18 - 25 ปี</label>
+                <div class="font-bold text-amber-300">โหมดเจ้าหน้าที่ลงทะเบียนแทนผู้สูงอายุ (Staff Assist)</div>
+                <div class="opacity-90">ข้ามการตรวจ QR รายวัน GPS และเวลาปิดรับ</div>
               </div>
+            </div>
+            <button type="button" onclick="setRegChannel('Self')" class="px-3 py-1.5 rounded-lg bg-amber-400/20 text-xs font-semibold shrink-0">
+              ออกจากโหมดนี้
+            </button>
+          </div>
+
+          <!-- การ์ดฟอร์มลงทะเบียนรายวัน -->
+          <div id="registration-form-card" class="theme-card rounded-3xl p-5 sm:p-7 shadow-xl">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
               <div>
-                <input type="radio" name="ageGroup" id="age3" value="26-40 ปี" class="age-radio hidden">
-                <label for="age3" class="theme-input block text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">26 - 40 ปี</label>
+                <h2 class="text-xl sm:text-2xl font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
+                  <i class="fa-solid fa-star text-amber-400"></i> ลงทะเบียนรับสิทธิ์คืนนี้
+                </h2>
+                <p class="text-xs sm:text-sm mt-1" style="color: var(--text-subtle);">
+                  1 เบอร์โทรศัพท์ / 1 สิทธิ์ต่อวัน • สุ่มแจกรางวัลสดหน้าเวทีทุกคืน
+                </p>
               </div>
+
+              <!-- นาฬิกานับถอยหลังปิดรับสิทธิ์แบบเรียลไทม์ -->
+              <div id="live-countdown-box" class="text-right shrink-0 px-3.5 py-2 rounded-2xl border shadow-inner"
+                   style="background-color: var(--bg-input); border-color: var(--accent-primary);">
+                <div class="text-[0.68rem] font-bold flex items-center justify-end gap-1" style="color: var(--text-subtle);">
+                  <i class="fa-solid fa-stopwatch text-amber-400"></i>
+                  <span>ปิดรับรอบวันนี้ในอีก (<span id="display-cutoff-time">--:--</span> น.)</span>
+                </div>
+                <div id="live-countdown-clock" class="font-mono font-black text-base sm:text-lg tracking-wider mt-0.5 text-amber-400">
+                  -- : -- : --
+                </div>
+              </div>
+            </div>
+
+            <!-- สถานะ GPS (แสดงเมื่อเปิดใช้งาน Geo-Fence) -->
+            <div id="geofence-status-box" class="hidden mb-5 rounded-2xl p-3.5 border flex items-center justify-between gap-3"
+                 style="background-color: var(--bg-input); border-color: var(--border-card);">
+              <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+                <i id="gps-icon" class="fa-solid fa-location-crosshairs text-lg text-amber-400"></i>
+                <div>
+                  <div class="font-semibold">ระบบตรวจสอบพิกัดบริเวณงานวัด</div>
+                  <div id="gps-status-text" style="color: var(--text-subtle);">กำลังเตรียมตรวจสอบตำแหน่งของคุณ...</div>
+                </div>
+              </div>
+              <button type="button" onclick="fetchUserGPS(true)" class="px-3 py-1.5 rounded-xl text-xs font-semibold border hover:opacity-80 shrink-0"
+                      style="border-color: var(--border-card);">
+                <i class="fa-solid fa-rotate-right mr-1"></i>อัปเดตพิกัด
+              </button>
+            </div>
+
+            <form id="regForm" onsubmit="handleRegisterSubmit(event)" class="space-y-4">
+              <!-- จัดเรียง 2 คอลัมน์บนแท็บเล็ตและคอมพิวเตอร์ -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label for="inputFullName" class="block text-sm font-bold mb-1.5">
+                    1. ชื่อ - นามสกุล <span class="text-red-400">*</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
+                      <i class="fa-solid fa-user"></i>
+                    </span>
+                    <input type="text" id="inputFullName" required placeholder="เช่น นายสมชาย ใจดี"
+                           class="theme-input w-full pl-10 pr-4 py-3.5 rounded-2xl text-base font-medium" />
+                  </div>
+                </div>
+
+                <div>
+                  <label for="inputPhone" class="block text-sm font-bold mb-1.5">
+                    2. เบอร์โทรศัพท์มือถือ (10 หลัก) <span class="text-red-400">*</span>
+                  </label>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
+                      <i class="fa-solid fa-mobile-screen-button"></i>
+                    </span>
+                    <input type="tel" id="inputPhone" required maxlength="10" inputmode="numeric"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
+                           placeholder="08XXXXXXXX"
+                           class="theme-input w-full pl-10 pr-4 py-3.5 rounded-2xl text-lg font-bold tracking-wider" />
+                  </div>
+                </div>
+              </div>
+
+              <p class="text-xs -mt-2" style="color: var(--text-subtle);">
+                <i class="fa-solid fa-shield-halved mr-1"></i>ระบบจะจดจำข้อมูลไว้ในเครื่องนี้ เพื่อความสะดวกเมื่อมางานคืนถัดไป
+              </p>
+
               <div>
-                <input type="radio" name="ageGroup" id="age4" value="41-60 ปี" class="age-radio hidden">
-                <label for="age4" class="theme-input block text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">41 - 60 ปี</label>
-              </div>
-              <div class="col-span-2 sm:col-span-2">
-                <input type="radio" name="ageGroup" id="age5" value="60 ปีขึ้นไป" class="age-radio hidden">
-                <label for="age5" class="theme-input block text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">
-                  <i class="fa-solid fa-person-cane mr-1"></i> 60 ปีขึ้นไป (ผู้สูงอายุ)
+                <label for="inputVillage" class="block text-sm font-bold mb-1.5">
+                  3. หมู่บ้าน / พื้นที่ที่อยู่อาศัย <span class="text-red-400">*</span>
                 </label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
+                    <i class="fa-solid fa-house-chimney"></i>
+                  </span>
+                  <select id="inputVillage" required
+                          class="theme-input w-full pl-10 pr-4 py-3.5 rounded-2xl text-base font-medium appearance-none">
+                    <option value="">-- กรุณาเลือกหมู่บ้าน / พื้นที่ --</option>
+                  </select>
+                  <span class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none opacity-60">
+                    <i class="fa-solid fa-chevron-down"></i>
+                  </span>
+                </div>
               </div>
+
+              <div>
+                <label class="block text-sm font-bold mb-2">
+                  4. ช่วงอายุของท่าน <span class="text-red-400">*</span>
+                </label>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <input type="radio" name="ageGroup" id="age1" value="ต่ำกว่า 18 ปี" class="age-radio hidden" required>
+                    <label for="age1" class="theme-input flex items-center justify-center text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">ต่ำกว่า 18 ปี</label>
+                  </div>
+                  <div>
+                    <input type="radio" name="ageGroup" id="age2" value="18-25 ปี" class="age-radio hidden">
+                    <label for="age2" class="theme-input flex items-center justify-center text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">18 - 25 ปี</label>
+                  </div>
+                  <div>
+                    <input type="radio" name="ageGroup" id="age3" value="26-40 ปี" class="age-radio hidden">
+                    <label for="age3" class="theme-input flex items-center justify-center text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">26 - 40 ปี</label>
+                  </div>
+                  <div>
+                    <input type="radio" name="ageGroup" id="age4" value="41-60 ปี" class="age-radio hidden">
+                    <label for="age4" class="theme-input flex items-center justify-center text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">41 - 60 ปี</label>
+                  </div>
+                  <div class="col-span-2 sm:col-span-2">
+                    <input type="radio" name="ageGroup" id="age5" value="60 ปีขึ้นไป" class="age-radio hidden">
+                    <label for="age5" class="theme-input flex items-center justify-center text-center py-3 px-2 rounded-2xl text-sm cursor-pointer transition">
+                      <i class="fa-solid fa-person-cane mr-1.5"></i> 60 ปีขึ้นไป (ผู้สูงอายุ)
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" id="btnSubmitReg"
+                      class="theme-btn-primary btn-shimmer-glow w-full py-4 px-6 rounded-2xl text-lg font-extrabold shadow-lg flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]">
+                <i class="fa-solid fa-ticket-simple text-xl"></i>
+                <span>ยืนยันลงทะเบียนรับสิทธิ์คืนนี้</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- คอลัมน์ขวา (โชว์ของรางวัลคืนนี้ & กำหนดการงานวัด - เรียงข้างฟอร์มบนคอมพิวเตอร์) -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- แถบโชว์เฉพาะของรางวัลคืนนี้ & รางวัลใหญ่ -->
+          <div id="prize-showcase-section" class="hidden theme-card rounded-3xl p-4 sm:p-5 shadow-lg space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-1.5" style="color: var(--text-muted);">
+                <i class="fa-solid fa-gift text-amber-400 animate-bounce"></i> ของรางวัลรอลุ้นแจกคืนนี้ & รางวัลใหญ่
+              </h3>
+              <span class="lg:hidden text-[0.7rem] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                เลื่อนดู <i class="fa-solid fa-arrow-right ml-0.5"></i>
+              </span>
             </div>
+            <!-- สไลด์แนวนอนบนมือถือ/แท็บเล็ต และแสดงเป็น Grid บนคอมพิวเตอร์ -->
+            <div id="prize-showcase-track" class="flex lg:grid lg:grid-cols-2 items-stretch gap-3 overflow-x-auto lg:overflow-visible no-scrollbar pb-1"></div>
           </div>
 
-          <button type="submit" id="btnSubmitReg"
-                  class="theme-btn-primary btn-shimmer-glow w-full py-4 px-6 rounded-2xl text-lg font-extrabold shadow-lg flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]">
-            <i class="fa-solid fa-ticket-simple text-xl"></i>
-            <span>ยืนยันลงทะเบียนรับสิทธิ์คืนนี้</span>
-          </button>
-        </form>
-      </div>
+          <!-- ตารางมหรสพและกิจกรรมประจำคืน -->
+          <div class="theme-card rounded-3xl p-4 sm:p-5 shadow-md space-y-2.5">
+            <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
+              <i class="fa-solid fa-bullhorn text-amber-400"></i> กำหนดการและกิจกรรมเด่นคืนนี้
+            </h3>
+            <p id="citizen-schedule-text" class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-main);">
+              18:30 น. รำวงย้อนยุค • 20:30 น. จับรางวัลรอบที่ 1 • 21:30 น. มหรสพสมโภช
+            </p>
+          </div>
+        </div>
 
-      <!-- ตารางมหรสพและกิจกรรมประจำคืน (Citizen Event Guide) -->
-      <div class="theme-card rounded-3xl p-4 sm:p-5 shadow-md space-y-2">
-        <h3 class="text-xs sm:text-sm font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
-          <i class="fa-solid fa-bullhorn text-amber-400"></i> กำหนดการและกิจกรรมเด่นคืนนี้
-        </h3>
-        <p id="citizen-schedule-text" class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-main);">
-          18:30 น. รำวงย้อนยุค • 20:30 น. จับรางวัลรอบที่ 1 • 21:30 น. มหรสพสมโภช
-        </p>
       </div>
     </section>
 
     <!-- ======================================================================
-         TAB 2 (PUBLIC): หน้าคูปองของฉัน + บัตรสะสมแต้มรายคืน + เสี่ยงเซียมซีงานวัด
+         TAB 2 (PUBLIC): หน้าคูปองของฉัน + บัตรสะสมแต้ม + เสี่ยงเซียมซี (2 คอลัมน์บนจอใหญ่)
          ====================================================================== -->
     <section id="view-myticket" class="tab-view hidden space-y-5">
 
-      <!-- แถบแจ้งเตือนสีทองกระพริบเมื่อคูปองของผู้ใช้ถูกรางวัล! (Instant Win Alert Banner) -->
+      <!-- แถบแจ้งเตือนสีทองกระพริบเมื่อคูปองของผู้ใช้ถูกรางวัล! -->
       <div id="instant-win-alert-banner" class="hidden rounded-3xl p-5 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-red-950 border-4 border-white shadow-2xl space-y-2 animate-pulse">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 rounded-2xl bg-red-900 text-amber-300 flex items-center justify-center text-2xl shrink-0">
@@ -970,200 +1044,206 @@
             </div>
           </div>
         </div>
-        <p id="instant-win-claim-guide" class="text-xs font-bold bg-white/75 rounded-xl p-2.5 text-red-950">
+        <p id="instant-win-claim-guide" class="text-xs sm:text-sm font-bold bg-white/75 rounded-xl p-2.5 text-red-950">
           กรุณานำคูปองนี้ติดต่อรับของที่ กองอำนวยการ ภายใน 5 นาที
         </p>
       </div>
 
-      <!-- การ์ดแจ้งเตือนกรณีประชาชนเปิดดูหน้าคูปองก่อนลงทะเบียน (Empty State) -->
-      <div id="eticket-empty-state" class="theme-card rounded-3xl p-6 text-center space-y-3 shadow-lg border border-dashed"
-           style="border-color: var(--accent-primary);">
-        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl">
-          <i class="fa-solid fa-ticket"></i>
-        </div>
-        <div class="space-y-1">
-          <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--text-muted);">
-            ยังไม่มีคูปองลุ้นรางวัลสำหรับคืนนี้
-          </h3>
-          <p class="text-xs sm:text-sm" style="color: var(--text-subtle);">
-            กรุณาลงทะเบียนรับสิทธิ์คืนนี้ก่อน หรือค้นหาคูปองเดิมของท่านด้วยเบอร์โทรศัพท์ด้านล่าง
-          </p>
-        </div>
-        <button type="button" onclick="switchTab('register')"
-                class="theme-btn-primary btn-shimmer-glow px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold shadow inline-flex items-center gap-2">
-          <i class="fa-solid fa-pen-to-square"></i> ไปหน้าลงทะเบียนรับสิทธิ์คืนนี้
-        </button>
-      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-      <!-- ส่วนแสดงผลคูปองหางบัตรดิจิทัล (Digital E-Ticket) -->
-      <div id="eticket-result-wrapper" class="hidden space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
-            <i class="fa-solid fa-ticket text-amber-400"></i> คูปองหางบัตรดิจิทัลของฉัน
-          </h3>
-          <button type="button" id="btn-staff-next-reg" onclick="resetForNewRegistration()"
-                  class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-80"
-                  style="border-color: var(--border-card);">
-            <i class="fa-solid fa-plus mr-1"></i>ลงทะเบียนคนถัดไป
-          </button>
-        </div>
-
-        <div id="printable-ticket-area" class="temple-ticket rounded-3xl p-5 sm:p-6 max-w-md mx-auto overflow-hidden">
-          <div class="ticket-official-stamp">
-            <i class="fa-solid fa-dharmachakra text-xs mb-0.5"></i>
-            <span>มีสิทธิ์ลุ้นรางวัล</span>
-            <span>งานวัดประจำปี</span>
-          </div>
-
-          <div class="text-center border-b-2 border-amber-700/30 pb-3 relative z-10">
-            <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-red-900 text-amber-300 text-xs font-bold mb-1.5">
-              <i class="fa-solid fa-dharmachakra"></i> คูปองชิงโชคงานวัด (E-TICKET)
+        <!-- คอลัมน์ซ้าย: คูปองหางบัตรดิจิทัลของฉัน (Sticky บนคอมพิวเตอร์) -->
+        <div class="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
+          <!-- การ์ดแจ้งเตือนกรณีประชาชนเปิดดูหน้าคูปองก่อนลงทะเบียน -->
+          <div id="eticket-empty-state" class="theme-card rounded-3xl p-6 sm:p-8 text-center space-y-3.5 shadow-lg border border-dashed"
+               style="border-color: var(--accent-primary);">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-3xl">
+              <i class="fa-solid fa-ticket"></i>
             </div>
-            <h4 id="ticket-event-name" class="font-extrabold text-base sm:text-lg text-red-950 leading-snug">
-              งานวัดประจำปี
-            </h4>
-          </div>
-
-          <div class="text-center my-4 bg-white/85 rounded-2xl py-3 px-4 border-2 border-amber-600/40 shadow-inner relative z-10">
-            <div class="text-xs font-bold text-amber-900 uppercase tracking-wider">หมายเลขสิทธิ์ลุ้นรางวัล</div>
-            <div id="ticket-id-display" class="text-3xl sm:text-4xl font-black text-red-800 tracking-wider mt-0.5">
-              TKT-00-0000
+            <div class="space-y-1.5">
+              <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--text-muted);">
+                ยังไม่มีคูปองลุ้นรางวัลสำหรับคืนนี้
+              </h3>
+              <p class="text-xs sm:text-sm" style="color: var(--text-subtle);">
+                กรุณาลงทะเบียนรับสิทธิ์คืนนี้ก่อน หรือค้นหาคูปองเดิมของท่านด้วยเบอร์โทรศัพท์
+              </p>
             </div>
-          </div>
-
-          <div class="space-y-2 text-sm text-red-950 relative z-10">
-            <div class="flex justify-between gap-2">
-              <span class="text-amber-900 font-medium">ชื่อ-นามสกุล:</span>
-              <span id="ticket-fullname" class="font-bold text-right">-</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-amber-900 font-medium">เบอร์โทรศัพท์:</span>
-              <span id="ticket-phone" class="font-bold text-right">-</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-amber-900 font-medium">หมู่บ้าน/พื้นที่:</span>
-              <span id="ticket-village" class="font-bold text-right">-</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-amber-900 font-medium">วันที่ร่วมงาน:</span>
-              <span id="ticket-date" class="font-bold text-right">-</span>
-            </div>
-            <div class="flex justify-between gap-2">
-              <span class="text-amber-900 font-medium">เวลาลงทะเบียน:</span>
-              <span id="ticket-time" class="font-semibold text-right text-xs">-</span>
-            </div>
-          </div>
-
-          <div class="ticket-divider"></div>
-
-          <div class="flex flex-col items-center justify-center pt-1 relative z-10">
-            <div id="ticket-qrcode-box" class="bg-white p-2.5 rounded-2xl border-2 border-amber-700/40 shadow-sm"></div>
-            <p class="text-xs font-bold text-red-900 mt-2.5 text-center">
-              <i class="fa-solid fa-camera mr-1"></i>แสดงคูปองนี้ต่อเจ้าหน้าที่เมื่อถูกรางวัล
-            </p>
-          </div>
-        </div>
-
-        <div class="max-w-md mx-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button type="button" onclick="downloadTicketImage()"
-                  class="theme-btn-primary btn-shimmer-glow py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2">
-            <i class="fa-solid fa-download"></i> บันทึกรูปคูปองลงเครื่อง
-          </button>
-          <button type="button" onclick="switchTab('winners')"
-                  class="theme-card py-3.5 px-4 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 hover:opacity-90">
-            <i class="fa-solid fa-trophy text-amber-400"></i> ดูผลรางวัลคืนนี้
-          </button>
-        </div>
-
-        <!-- คำแนะนำจุดรับรางวัล (Claim Guide Box) -->
-        <div class="max-w-md mx-auto p-3.5 rounded-2xl border text-xs sm:text-sm flex items-start gap-2.5"
-             style="background-color: var(--bg-card); border-color: var(--border-card);">
-          <i class="fa-solid fa-circle-info text-amber-400 text-base mt-0.5 shrink-0"></i>
-          <div id="ticket-claim-guide-text" style="color: var(--text-subtle);">
-            หากพิธีกรประกาศชื่อท่าน กรุณานำคูปองนี้ติดต่อรับของที่ กองอำนวยการ ภายใน 5 นาที
-          </div>
-        </div>
-      </div>
-
-      <!-- บัตรสะสมแต้มมาเที่ยวงานวัดรายคืน (Daily Attendance Stamp Card) -->
-      <div id="attendance-stamp-card" class="theme-card rounded-3xl p-5 shadow-lg space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-base font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
-            <i class="fa-solid fa-stamp text-amber-400"></i> บัตรสะสมแต้มมาเที่ยวงานวัด
-          </h3>
-          <span id="stamp-progress-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
-            สะสมแล้ว 0 คืน
-          </span>
-        </div>
-        <p class="text-xs" style="color: var(--text-subtle);">
-          มาสแกนลงทะเบียนร่วมสนุกทุกคืนเพื่อสะสมตราประทับงานวัดครบทุกคืน!
-        </p>
-        <div id="attendance-stamps-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1"></div>
-      </div>
-
-      <!-- เสี่ยงเซียมซีดิจิทัลประจำวัน (Daily E-Siamsee / Lucky Blessing) -->
-      <div class="theme-card rounded-3xl p-5 shadow-lg space-y-3.5">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
-              <i class="fa-solid fa-wand-sparkles text-pink-400"></i> เสี่ยงเซียมซีงานวัดประจำวัน
-            </h3>
-            <p class="text-xs mt-0.5" style="color: var(--text-subtle);">
-              เขย่ากระบอกเซียมซีรับคำทำนายมงคลประจำวันนี้ (วันละ 1 ครั้ง)
-            </p>
-          </div>
-        </div>
-
-        <div id="siamsee-action-area" class="text-center py-3 space-y-3">
-          <div id="siamsee-cylinder-icon" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-b from-red-700 to-red-950 border-2 border-amber-400 flex items-center justify-center text-4xl text-amber-300 shadow-lg">
-            <i class="fa-solid fa-scroll"></i>
-          </div>
-          <button type="button" id="btnShakeSiamsee" onclick="shakeDailySiamsee()"
-                  class="theme-btn-primary btn-shimmer-glow px-6 py-3 rounded-2xl text-sm sm:text-base font-extrabold shadow-lg inline-flex items-center gap-2">
-            <i class="fa-solid fa-hands-praying"></i> เขย่าเซียมซีรับพรวันนี้
-          </button>
-        </div>
-
-        <!-- ใบเซียมซีผลคำทำนาย -->
-        <div id="siamsee-result-card" class="hidden max-w-md mx-auto rounded-3xl p-5 bg-gradient-to-b from-red-900 to-red-950 border-2 border-amber-400 text-amber-100 text-center space-y-2.5 shadow-xl">
-          <div class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-red-950 text-xs font-black">
-            ใบเซียมซีมงคลประจำงานวัด
-          </div>
-          <div id="siamsee-number-title" class="text-2xl font-black text-amber-300">ใบที่ --</div>
-          <div id="siamsee-luck-level" class="text-xs font-bold text-emerald-300">ระดับโชค: ดีเยี่ยม</div>
-          <p id="siamsee-poem-text" class="text-sm leading-relaxed text-white bg-black/25 p-3.5 rounded-2xl border border-amber-400/30">
-            คำทำนาย...
-          </p>
-          <div class="pt-1">
-            <button type="button" onclick="downloadSiamseeImage()"
-                    class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-400 text-red-950 shadow inline-flex items-center gap-1.5">
-              <i class="fa-solid fa-share-nodes"></i> บันทึกรูปใบเซียมซีแชร์ให้เพื่อน
+            <button type="button" onclick="switchTab('register')"
+                    class="theme-btn-primary btn-shimmer-glow px-6 py-3 rounded-2xl text-xs sm:text-sm font-extrabold shadow inline-flex items-center gap-2">
+              <i class="fa-solid fa-pen-to-square"></i> ไปหน้าลงทะเบียนรับสิทธิ์คืนนี้
             </button>
           </div>
-        </div>
-      </div>
 
-      <!-- กล่องค้นหาคูปองเดิมด้วยเบอร์โทร -->
-      <div class="theme-card rounded-3xl p-5 shadow-lg">
-        <h3 class="text-base font-bold flex items-center gap-2 mb-1.5" style="color: var(--text-muted);">
-          <i class="fa-solid fa-magnifying-glass"></i> ค้นหาคูปองด้วยเบอร์โทรศัพท์ / รหัสสิทธิ์
-        </h3>
-        <p class="text-xs mb-3" style="color: var(--text-subtle);">
-          กรอกเบอร์โทรศัพท์ 10 หลัก หรือรหัสสิทธิ์ (เช่น TKT-03-0001) เพื่อเรียกดูคูปองและแต้มสะสม
-        </p>
-        <form onsubmit="handleLookupTicket(event)" class="flex gap-2">
-          <input type="text" id="lookupQueryInput" required placeholder="กรอกเบอร์โทร หรือ รหัส TKT-..."
-                 class="theme-input flex-1 px-4 py-3 rounded-2xl text-sm sm:text-base font-medium" />
-          <button type="submit" class="theme-btn-primary px-5 py-3 rounded-2xl font-bold text-sm sm:text-base shrink-0">
-            ค้นหา
-          </button>
-        </form>
-        <div id="lookup-results-container" class="mt-3 space-y-2.5"></div>
+          <!-- ส่วนแสดงผลคูปองหางบัตรดิจิทัล (Digital E-Ticket) -->
+          <div id="eticket-result-wrapper" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
+                <i class="fa-solid fa-ticket text-amber-400"></i> คูปองหางบัตรดิจิทัลของฉัน
+              </h3>
+              <button type="button" id="btn-staff-next-reg" onclick="resetForNewRegistration()"
+                      class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-80"
+                      style="border-color: var(--border-card);">
+                <i class="fa-solid fa-plus mr-1"></i>ลงทะเบียนคนถัดไป
+              </button>
+            </div>
+
+            <div id="printable-ticket-area" class="temple-ticket rounded-3xl p-5 sm:p-6 max-w-md mx-auto overflow-hidden">
+              <div class="ticket-official-stamp">
+                <i class="fa-solid fa-dharmachakra text-xs mb-0.5"></i>
+                <span>มีสิทธิ์ลุ้นรางวัล</span>
+                <span>งานวัดประจำปี</span>
+              </div>
+
+              <div class="text-center border-b-2 border-amber-700/30 pb-3 relative z-10">
+                <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-red-900 text-amber-300 text-xs font-bold mb-1.5">
+                  <i class="fa-solid fa-dharmachakra"></i> คูปองชิงโชคงานวัด (E-TICKET)
+                </div>
+                <h4 id="ticket-event-name" class="font-extrabold text-base sm:text-lg text-red-950 leading-snug">
+                  งานวัดประจำปี
+                </h4>
+              </div>
+
+              <div class="text-center my-4 bg-white/85 rounded-2xl py-3 px-4 border-2 border-amber-600/40 shadow-inner relative z-10">
+                <div class="text-xs font-bold text-amber-900 uppercase tracking-wider">หมายเลขสิทธิ์ลุ้นรางวัล</div>
+                <div id="ticket-id-display" class="text-3xl sm:text-4xl font-black text-red-800 tracking-wider mt-0.5">
+                  TKT-00-0000
+                </div>
+              </div>
+
+              <div class="space-y-2 text-sm text-red-950 relative z-10">
+                <div class="flex justify-between gap-2">
+                  <span class="text-amber-900 font-medium">ชื่อ-นามสกุล:</span>
+                  <span id="ticket-fullname" class="font-bold text-right">-</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-amber-900 font-medium">เบอร์โทรศัพท์:</span>
+                  <span id="ticket-phone" class="font-bold text-right">-</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-amber-900 font-medium">หมู่บ้าน/พื้นที่:</span>
+                  <span id="ticket-village" class="font-bold text-right">-</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-amber-900 font-medium">วันที่ร่วมงาน:</span>
+                  <span id="ticket-date" class="font-bold text-right">-</span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-amber-900 font-medium">เวลาลงทะเบียน:</span>
+                  <span id="ticket-time" class="font-semibold text-right text-xs">-</span>
+                </div>
+              </div>
+
+              <div class="ticket-divider"></div>
+
+              <div class="flex flex-col items-center justify-center pt-1 relative z-10">
+                <div id="ticket-qrcode-box" class="bg-white p-2.5 rounded-2xl border-2 border-amber-700/40 shadow-sm"></div>
+                <p class="text-xs font-bold text-red-900 mt-2.5 text-center">
+                  <i class="fa-solid fa-camera mr-1"></i>แสดงคูปองนี้ต่อเจ้าหน้าที่เมื่อถูกรางวัล
+                </p>
+              </div>
+            </div>
+
+            <div class="max-w-md mx-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button" onclick="downloadTicketImage()"
+                      class="theme-btn-primary btn-shimmer-glow py-3.5 px-4 rounded-2xl font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+                <i class="fa-solid fa-download"></i> บันทึกรูปคูปองลงเครื่อง
+              </button>
+              <button type="button" onclick="switchTab('winners')"
+                      class="theme-card py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 hover:opacity-90">
+                <i class="fa-solid fa-trophy text-amber-400"></i> ดูผลรางวัลคืนนี้
+              </button>
+            </div>
+
+            <div class="max-w-md mx-auto p-3.5 rounded-2xl border text-xs sm:text-sm flex items-start gap-2.5"
+                 style="background-color: var(--bg-card); border-color: var(--border-card);">
+              <i class="fa-solid fa-circle-info text-amber-400 text-base mt-0.5 shrink-0"></i>
+              <div id="ticket-claim-guide-text" style="color: var(--text-subtle);">
+                หากพิธีกรประกาศชื่อท่าน กรุณานำคูปองนี้ติดต่อรับของที่ กองอำนวยการ ภายใน 5 นาที
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- คอลัมน์ขวา: บัตรสะสมแต้ม + เสี่ยงเซียมซี + ค้นหาคูปองเดิม -->
+        <div class="lg:col-span-6 space-y-4">
+          <!-- บัตรสะสมแต้มมาเที่ยวงานวัดรายคืน -->
+          <div id="attendance-stamp-card" class="theme-card rounded-3xl p-5 shadow-lg space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
+                <i class="fa-solid fa-stamp text-amber-400"></i> บัตรสะสมแต้มมาเที่ยวงานวัด
+              </h3>
+              <span id="stamp-progress-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                สะสมแล้ว 0 คืน
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm" style="color: var(--text-subtle);">
+              มาสแกนลงทะเบียนร่วมสนุกทุกคืนเพื่อสะสมตราประทับงานวัดครบทุกคืน!
+            </p>
+            <div id="attendance-stamps-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 gap-2.5 pt-1"></div>
+          </div>
+
+          <!-- เสี่ยงเซียมซีดิจิทัลประจำวัน -->
+          <div class="theme-card rounded-3xl p-5 shadow-lg space-y-3.5">
+            <div>
+              <h3 class="text-base font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
+                <i class="fa-solid fa-wand-sparkles text-pink-400"></i> เสี่ยงเซียมซีงานวัดประจำวัน
+              </h3>
+              <p class="text-xs sm:text-sm mt-0.5" style="color: var(--text-subtle);">
+                เขย่ากระบอกเซียมซีรับคำทำนายมงคลประจำวันนี้ (วันละ 1 ครั้ง)
+              </p>
+            </div>
+
+            <div id="siamsee-action-area" class="text-center py-3 space-y-3">
+              <div id="siamsee-cylinder-icon" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-b from-red-700 to-red-950 border-2 border-amber-400 flex items-center justify-center text-4xl text-amber-300 shadow-lg">
+                <i class="fa-solid fa-scroll"></i>
+              </div>
+              <button type="button" id="btnShakeSiamsee" onclick="shakeDailySiamsee()"
+                      class="theme-btn-primary btn-shimmer-glow px-6 py-3 rounded-2xl text-sm sm:text-base font-extrabold shadow-lg inline-flex items-center gap-2">
+                <i class="fa-solid fa-hands-praying"></i> เขย่าเซียมซีรับพรวันนี้
+              </button>
+            </div>
+
+            <div id="siamsee-result-card" class="hidden max-w-md mx-auto rounded-3xl p-5 bg-gradient-to-b from-red-900 to-red-950 border-2 border-amber-400 text-amber-100 text-center space-y-2.5 shadow-xl">
+              <div class="inline-block px-3 py-0.5 rounded-full bg-amber-400 text-red-950 text-xs font-black">
+                ใบเซียมซีมงคลประจำงานวัด
+              </div>
+              <div id="siamsee-number-title" class="text-2xl font-black text-amber-300">ใบที่ --</div>
+              <div id="siamsee-luck-level" class="text-xs font-bold text-emerald-300">ระดับโชค: ดีเยี่ยม</div>
+              <p id="siamsee-poem-text" class="text-sm leading-relaxed text-white bg-black/25 p-3.5 rounded-2xl border border-amber-400/30">
+                คำทำนาย...
+              </p>
+              <div class="pt-1">
+                <button type="button" onclick="downloadSiamseeImage()"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-400 text-red-950 shadow inline-flex items-center gap-1.5">
+                  <i class="fa-solid fa-share-nodes"></i> บันทึกรูปใบเซียมซีแชร์ให้เพื่อน
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- กล่องค้นหาคูปองเดิมด้วยเบอร์โทร -->
+          <div class="theme-card rounded-3xl p-5 shadow-lg">
+            <h3 class="text-base font-bold flex items-center gap-2 mb-1.5" style="color: var(--text-muted);">
+              <i class="fa-solid fa-magnifying-glass"></i> ค้นหาคูปองด้วยเบอร์โทรศัพท์ / รหัสสิทธิ์
+            </h3>
+            <p class="text-xs mb-3" style="color: var(--text-subtle);">
+              กรอกเบอร์โทรศัพท์ 10 หลัก หรือรหัสสิทธิ์ (เช่น TKT-03-0001) เพื่อเรียกดูคูปองและแต้มสะสม
+            </p>
+            <form onsubmit="handleLookupTicket(event)" class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="lookupQueryInput" required placeholder="กรอกเบอร์โทร หรือ รหัส TKT-..."
+                     class="theme-input flex-1 px-4 py-3 rounded-2xl text-sm sm:text-base font-medium" />
+              <button type="submit" class="theme-btn-primary px-5 py-3 rounded-2xl font-bold text-sm sm:text-base shrink-0">
+                ค้นหา
+              </button>
+            </form>
+            <div id="lookup-results-container" class="mt-3 space-y-2.5"></div>
+          </div>
+        </div>
+
       </div>
     </section>
 
     <!-- ======================================================================
-         TAB 3: หน้าประกาศรายชื่อผู้โชคดี (WINNER BOARD)
+         TAB 3: หน้าประกาศรายชื่อผู้โชคดี (1 คอลัมน์มือถือ / 2 แท็บเล็ต / 3 คอมพิวเตอร์)
          ====================================================================== -->
     <section id="view-winners" class="tab-view hidden space-y-5">
       <div class="theme-card rounded-3xl p-5 sm:p-6 shadow-xl">
@@ -1190,7 +1270,7 @@
           </button>
         </div>
 
-        <div class="relative mb-4">
+        <div class="relative mb-4 max-w-xl">
           <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none opacity-60">
             <i class="fa-solid fa-magnifying-glass"></i>
           </span>
@@ -1199,17 +1279,17 @@
                  class="theme-input w-full pl-10 pr-4 py-3 rounded-2xl text-sm sm:text-base" />
         </div>
 
-        <div id="winner-summary-bar" class="text-xs font-semibold mb-3 flex items-center justify-between" style="color: var(--text-subtle);">
+        <div id="winner-summary-bar" class="text-xs font-semibold mb-3 flex flex-wrap items-center justify-between gap-2" style="color: var(--text-subtle);">
           <span>กำลังโหลดข้อมูลผู้โชคดี...</span>
           <span class="text-emerald-400"><i class="fa-solid fa-circle-dot animate-pulse mr-1"></i>อัปเดตอัตโนมัติทุก 30 วิ</span>
         </div>
 
-        <div id="winner-board-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+        <div id="winner-board-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4"></div>
       </div>
     </section>
 
     <!-- ======================================================================
-         TAB 4: หน้า DASHBOARD สถิติขั้นสูง (STAFF / ADMIN)
+         TAB 4: หน้า DASHBOARD สถิติขั้นสูง (Responsive Grid)
          ====================================================================== -->
     <section id="view-dashboard" class="tab-view hidden space-y-5">
       <div class="theme-card rounded-3xl p-5 sm:p-6 shadow-xl">
@@ -1223,43 +1303,43 @@
             </p>
           </div>
           <button type="button" onclick="loadDashboardAnalytics()"
-                  class="theme-btn-primary px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
+                  class="theme-btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
             <i class="fa-solid fa-rotate-right"></i> อัปเดตสถิติล่าสุด
           </button>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="p-4 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div class="p-4 sm:p-5 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex items-center justify-between text-xs font-semibold" style="color: var(--text-subtle);">
               <span>ลงทะเบียนวันนี้</span>
-              <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-user-plus"></i></span>
+              <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-user-plus"></i></span>
             </div>
             <div id="kpi-today-reg" class="text-2xl sm:text-3xl font-black mt-2" style="color: var(--text-muted);">0</div>
             <div class="text-[0.7rem] mt-1" style="color: var(--text-subtle);">สิทธิ์เข้าร่วมลุ้นรอบวันนี้</div>
           </div>
 
-          <div class="p-4 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
+          <div class="p-4 sm:p-5 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex items-center justify-between text-xs font-semibold" style="color: var(--text-subtle);">
               <span>สะสมทั้งงาน</span>
-              <span class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center"><i class="fa-solid fa-users"></i></span>
+              <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center"><i class="fa-solid fa-users"></i></span>
             </div>
             <div id="kpi-total-reg" class="text-2xl sm:text-3xl font-black mt-2 text-sky-400">0</div>
             <div class="text-[0.7rem] mt-1" style="color: var(--text-subtle);">ผู้ลงทะเบียนรวมทุกวัน</div>
           </div>
 
-          <div class="p-4 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
+          <div class="p-4 sm:p-5 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex items-center justify-between text-xs font-semibold" style="color: var(--text-subtle);">
               <span>รับรางวัลแล้ว</span>
-              <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-gift"></i></span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-gift"></i></span>
             </div>
             <div id="kpi-claimed-count" class="text-2xl sm:text-3xl font-black mt-2 text-emerald-400">0</div>
             <div id="kpi-prize-stock-sub" class="text-[0.7rem] mt-1" style="color: var(--text-subtle);">คลังคงเหลือ 0 / 0 ชิ้น</div>
           </div>
 
-          <div class="p-4 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
+          <div class="p-4 sm:p-5 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex items-center justify-between text-xs font-semibold" style="color: var(--text-subtle);">
               <span>รอติดต่อรับรางวัล</span>
-              <span class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></span>
+              <span class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></span>
             </div>
             <div id="kpi-pending-claim" class="text-2xl sm:text-3xl font-black mt-2 text-rose-400">0</div>
             <div class="text-[0.7rem] mt-1" style="color: var(--text-subtle);">ผู้โชคดีที่ยังไม่มารับของ</div>
@@ -1272,14 +1352,14 @@
           <h3 class="text-sm sm:text-base font-bold flex items-center gap-2 mb-3" style="color: var(--text-muted);">
             <i class="fa-solid fa-chart-column text-amber-400"></i> ยอดผู้ลงทะเบียนแยกตามวันจัดงาน
           </h3>
-          <div class="relative h-60 w-full"><canvas id="chartDailyBar"></canvas></div>
+          <div class="relative h-60 sm:h-72 w-full"><canvas id="chartDailyBar"></canvas></div>
         </div>
 
         <div class="theme-card rounded-3xl p-5 shadow-lg">
           <h3 class="text-sm sm:text-base font-bold flex items-center gap-2 mb-3" style="color: var(--text-muted);">
             <i class="fa-solid fa-wave-square text-sky-400"></i> ช่วงเวลาคนเข้างานหนาแน่น (Peak Hours)
           </h3>
-          <div class="relative h-60 w-full"><canvas id="chartPeakLine"></canvas></div>
+          <div class="relative h-60 sm:h-72 w-full"><canvas id="chartPeakLine"></canvas></div>
         </div>
 
         <div class="theme-card rounded-3xl p-5 shadow-lg lg:col-span-2">
@@ -1288,13 +1368,13 @@
               <i class="fa-solid fa-chart-pie text-emerald-400"></i> สัดส่วนผู้เข้าร่วมงาน
             </h3>
             <div class="flex rounded-xl p-1 border text-xs font-bold" style="background-color: var(--bg-input); border-color: var(--border-card);">
-              <button type="button" id="btn-demo-village" onclick="switchDemographicChart('village')" class="px-3 py-1 rounded-lg transition theme-btn-primary">แยกตามหมู่บ้าน/พื้นที่</button>
-              <button type="button" id="btn-demo-age" onclick="switchDemographicChart('age')" class="px-3 py-1 rounded-lg transition opacity-80">แยกตามช่วงอายุ</button>
+              <button type="button" id="btn-demo-village" onclick="switchDemographicChart('village')" class="px-3 py-1.5 rounded-lg transition theme-btn-primary">แยกตามหมู่บ้าน/พื้นที่</button>
+              <button type="button" id="btn-demo-age" onclick="switchDemographicChart('age')" class="px-3 py-1.5 rounded-lg transition opacity-80">แยกตามช่วงอายุ</button>
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-            <div class="relative h-60 w-full"><canvas id="chartDemographicsDoughnut"></canvas></div>
-            <div id="demographic-breakdown-list" class="space-y-2 max-h-60 overflow-y-auto pr-1 text-xs sm:text-sm"></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+            <div class="relative h-60 sm:h-72 w-full"><canvas id="chartDemographicsDoughnut"></canvas></div>
+            <div id="demographic-breakdown-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs sm:text-sm"></div>
           </div>
         </div>
       </div>
@@ -1331,12 +1411,12 @@
           </div>
         </div>
 
-        <div id="dash-winners-table-container" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+        <div id="dash-winners-table-container" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-1"></div>
       </div>
     </section>
 
     <!-- ======================================================================
-         TAB 5: จุดตรวจรับรางวัลและถ่ายภาพหลักฐาน (STAFF CLAIM VERIFICATION)
+         TAB 5: จุดตรวจรับรางวัล (2 คอลัมน์ซ้าย-ขวา บนแท็บเล็ต/คอมพิวเตอร์)
          ====================================================================== -->
     <section id="view-claim" class="tab-view hidden space-y-5">
       <div class="theme-card rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
@@ -1354,55 +1434,61 @@
           </span>
         </div>
 
-        <div class="p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-bold flex items-center gap-2">
-              <i class="fa-solid fa-camera text-amber-400"></i> สแกน QR Code คูปองผู้โชคดี
-            </span>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" id="btn-start-qr" onclick="startClaimQrScanner()"
-                      class="theme-btn-primary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
-                <i class="fa-solid fa-video"></i> เปิดกล้องสแกนสด
-              </button>
-              <button type="button" id="btn-stop-qr" onclick="stopClaimQrScanner()"
-                      class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-red-600 text-white flex items-center gap-1.5 shadow">
-                <i class="fa-solid fa-video-slash"></i> ปิดกล้อง
-              </button>
-              <input type="file" id="claimQrImageFileInput" accept="image/*" onchange="scanQrFromUploadedImage(event)" class="hidden" />
-              <button type="button" onclick="document.getElementById('claimQrImageFileInput').click()"
-                      class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:opacity-85 flex items-center gap-1.5">
-                <i class="fa-solid fa-image"></i> สแกนจากรูปภาพ / ถ่ายรูปคิวอาร์
-              </button>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- คอลัมน์ซ้าย: กล้องสแกนและช่องค้นหา (Sticky บนคอมพิวเตอร์) -->
+          <div class="lg:col-span-5 lg:sticky lg:top-24 p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-bold flex items-center gap-2">
+                <i class="fa-solid fa-camera text-amber-400"></i> สแกน QR Code คูปองผู้โชคดี
+              </span>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-start-qr" onclick="startClaimQrScanner()"
+                        class="theme-btn-primary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow">
+                  <i class="fa-solid fa-video"></i> เปิดกล้องสแกนสด
+                </button>
+                <button type="button" id="btn-stop-qr" onclick="stopClaimQrScanner()"
+                        class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-red-600 text-white flex items-center gap-1.5 shadow">
+                  <i class="fa-solid fa-video-slash"></i> ปิดกล้อง
+                </button>
+                <input type="file" id="claimQrImageFileInput" accept="image/*" onchange="scanQrFromUploadedImage(event)" class="hidden" />
+                <button type="button" onclick="document.getElementById('claimQrImageFileInput').click()"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:opacity-85 flex items-center gap-1.5">
+                  <i class="fa-solid fa-image"></i> สแกนจากรูปภาพ
+                </button>
+              </div>
             </div>
+
+            <div id="claim-qr-file-temp-reader" class="hidden"></div>
+
+            <div id="claim-qr-reader-wrapper" class="hidden overflow-hidden rounded-2xl border-2 border-amber-400 bg-black max-w-sm mx-auto">
+              <div id="claim-qr-reader" class="w-full"></div>
+            </div>
+
+            <form onsubmit="handleClaimManualLookup(event)" class="pt-2 border-t flex flex-col sm:flex-row gap-2" style="border-color: var(--border-card);">
+              <input type="text" id="claimLookupInput" required
+                     placeholder="กรอกรหัส TKT-... / เบอร์โทร"
+                     class="theme-input flex-1 px-3.5 py-2.5 rounded-xl text-sm font-medium" />
+              <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-bold border hover:opacity-85 shrink-0"
+                      style="border-color: var(--border-card);">
+                <i class="fa-solid fa-magnifying-glass mr-1"></i>ตรวจสอบ
+              </button>
+            </form>
           </div>
 
-          <div id="claim-qr-file-temp-reader" class="hidden"></div>
-
-          <div id="claim-qr-reader-wrapper" class="hidden overflow-hidden rounded-2xl border-2 border-amber-400 bg-black max-w-sm mx-auto">
-            <div id="claim-qr-reader" class="w-full"></div>
+          <!-- คอลัมน์ขวา: ผลตรวจสอบและบันทึกหลักฐานภาพถ่าย -->
+          <div class="lg:col-span-7">
+            <div id="claim-verification-result" class="hidden space-y-4"></div>
           </div>
-
-          <form onsubmit="handleClaimManualLookup(event)" class="pt-2 border-t flex gap-2" style="border-color: var(--border-card);">
-            <input type="text" id="claimLookupInput" required
-                   placeholder="หรือกรอกรหัส TKT-... / เบอร์โทรผู้โชคดี"
-                   class="theme-input flex-1 px-3.5 py-2.5 rounded-xl text-sm font-medium" />
-            <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-bold border hover:opacity-85 shrink-0"
-                    style="border-color: var(--border-card);">
-              <i class="fa-solid fa-magnifying-glass mr-1"></i>ตรวจสอบ
-            </button>
-          </form>
         </div>
-
-        <div id="claim-verification-result" class="hidden space-y-4"></div>
       </div>
     </section>
 
     <!-- ======================================================================
-         TAB 6: หน้าจอสุ่มรางวัลหน้าเวที (STAGE MODE - MC / PROJECTOR)
+         TAB 6: หน้าจอสุ่มรางวัลหน้าเวที (Responsive Fluid Typography สำหรับจอ LED)
          ====================================================================== -->
     <section id="view-stage" class="tab-view hidden space-y-4">
-      <div class="theme-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
-        <div class="flex items-center gap-2">
+      <div class="theme-card rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 shadow-md">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-300 text-xs font-bold border border-pink-400/40">
             <i class="fa-solid fa-tv mr-1.5"></i> โหมดหน้าเวที (MC Stage)
           </span>
@@ -1457,7 +1543,7 @@
         </div>
       </div>
 
-      <div class="stage-marquee-box carnival-bulbs-frame rounded-3xl p-5 sm:p-8 text-center text-amber-100 shadow-2xl space-y-5">
+      <div class="stage-marquee-box carnival-bulbs-frame rounded-3xl p-5 sm:p-8 lg:p-10 text-center text-amber-100 shadow-2xl space-y-5">
         <div id="stage-lanterns-layer" class="absolute inset-0 overflow-hidden pointer-events-none">
           <div class="floating-lantern" style="left: 8%; animation-delay: 0s; animation-duration: 9s;"></div>
           <div class="floating-lantern" style="left: 24%; animation-delay: 2.5s; animation-duration: 11s; width: 18px; height: 24px;"></div>
@@ -1471,7 +1557,7 @@
         </div>
 
         <!-- แถบเลือกของรางวัลแบบย่อ (แสดงเฉพาะเมื่อขยายเต็มจอขึ้นเวที) -->
-        <div id="stage-fullscreen-compact-bar" class="hidden relative z-20 max-w-3xl mx-auto p-2.5 rounded-2xl bg-black/55 border border-amber-400/40 flex flex-wrap items-center justify-center gap-2">
+        <div id="stage-fullscreen-compact-bar" class="hidden relative z-20 max-w-4xl mx-auto p-2.5 rounded-2xl bg-black/55 border border-amber-400/40 flex flex-wrap items-center justify-center gap-2">
           <select id="stagePrizeSelectCompact" onchange="onCompactStagePrizeChange()"
                   class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/90 text-amber-200 border border-amber-400/50 max-w-xs truncate">
           </select>
@@ -1484,26 +1570,26 @@
           </button>
         </div>
 
-        <div class="space-y-1 relative z-10">
-          <div id="stage-event-subtitle" class="text-xs sm:text-sm font-semibold text-amber-300/90 tracking-wide">พิธีจับรางวัลผู้โชคดีประจำงานวัด</div>
-          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50">
-            <i class="fa-solid fa-award text-amber-400 text-lg"></i>
-            <span id="stage-current-prize-title" class="text-base sm:text-xl font-extrabold text-amber-300">กรุณาเลือกของรางวัลด้านบน</span>
+        <div class="space-y-1.5 relative z-10">
+          <div id="stage-event-subtitle" class="text-xs sm:text-base font-semibold text-amber-300/90 tracking-wide">พิธีจับรางวัลผู้โชคดีประจำงานวัด</div>
+          <div class="inline-flex items-center gap-2 px-4 sm:px-6 py-1.5 sm:py-2 rounded-full bg-amber-500/20 border border-amber-400/50">
+            <i class="fa-solid fa-award text-amber-400 text-lg sm:text-xl"></i>
+            <span id="stage-current-prize-title" class="text-base sm:text-xl lg:text-2xl font-extrabold text-amber-300">กรุณาเลือกของรางวัลด้านบน</span>
           </div>
         </div>
 
-        <div id="stage-slot-box" class="stage-slot-screen rounded-3xl py-7 px-4 sm:py-10 sm:px-8 max-w-3xl mx-auto transition-all">
-          <div id="stage-status-label" class="text-xs sm:text-sm font-bold uppercase tracking-widest text-amber-400 mb-2">พร้อมทำการสุ่มรายชื่อ</div>
-          <div id="slot-ticket-id" class="text-xl sm:text-3xl font-black text-amber-300 tracking-widest font-mono">TKT-00-0000</div>
-          <div id="slot-fullname" class="text-3xl sm:text-5xl md:text-6xl font-black text-white my-3 sm:my-4 leading-tight tracking-tight drop-shadow-lg break-words">กดปุ่มเริ่มสุ่มรางวัล</div>
-          <div id="slot-subinfo" class="text-sm sm:text-xl font-semibold text-amber-200/90 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+        <div id="stage-slot-box" class="stage-slot-screen rounded-3xl py-7 px-4 sm:py-10 sm:px-8 lg:py-12 max-w-4xl mx-auto transition-all">
+          <div id="stage-status-label" class="text-xs sm:text-sm lg:text-base font-bold uppercase tracking-widest text-amber-400 mb-2">พร้อมทำการสุ่มรายชื่อ</div>
+          <div id="slot-ticket-id" class="stage-fluid-ticket font-black text-amber-300 tracking-widest font-mono">TKT-00-0000</div>
+          <div id="slot-fullname" class="stage-fluid-name font-black text-white my-3 sm:my-4 leading-tight tracking-tight drop-shadow-lg break-words">กดปุ่มเริ่มสุ่มรางวัล</div>
+          <div id="slot-subinfo" class="text-sm sm:text-xl lg:text-2xl font-semibold text-amber-200/90 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
             <span><i class="fa-solid fa-phone mr-1.5 text-amber-400"></i>08X-XXX-XXXX</span>
             <span class="opacity-50">•</span>
             <span><i class="fa-solid fa-location-dot mr-1.5 text-amber-400"></i>รอการสุ่มรายชื่อ</span>
           </div>
         </div>
 
-        <div class="max-w-2xl mx-auto pt-2 relative z-10">
+        <div class="max-w-3xl mx-auto pt-2 relative z-10">
           <div id="stage-spin-action-group" class="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button type="button" id="btn-stage-spin" onclick="startStageSpin()"
                     class="btn-shimmer-glow w-full sm:w-auto min-w-[260px] py-4 px-8 rounded-2xl text-xl sm:text-2xl font-black text-red-950 shadow-xl transition transform active:scale-95 flex items-center justify-center gap-3"
@@ -1536,12 +1622,12 @@
         <h3 class="text-sm sm:text-base font-bold flex items-center gap-2 mb-3" style="color: var(--text-muted);">
           <i class="fa-solid fa-list-check text-amber-400"></i> รายชื่อผู้โชคดีที่สุ่มได้ในรอบนี้
         </h3>
-        <div id="stage-session-winners-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        <div id="stage-session-winners-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3"></div>
       </div>
     </section>
 
     <!-- ======================================================================
-         TAB 7: หน้าผู้ดูแลระบบ (ADMIN PANEL + DAILY DYNAMIC QR GENERATOR)
+         TAB 7: หน้าผู้ดูแลระบบ (Responsive Grid สำหรับ Tablet และ Desktop)
          ====================================================================== -->
     <section id="view-admin" class="tab-view hidden space-y-5">
       <div id="admin-header-bar" class="theme-card rounded-3xl p-5 sm:p-6 shadow-xl">
@@ -1561,7 +1647,7 @@
           </button>
         </div>
 
-        <div id="admin-subnav-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-4 mt-4 border-t" style="border-color: var(--border-card);">
+        <div id="admin-subnav-bar" class="flex items-center lg:flex-wrap gap-2 overflow-x-auto no-scrollbar pt-4 mt-4 border-t" style="border-color: var(--border-card);">
           <button type="button" onclick="switchAdminSubTab('prizes')" data-admin-sub="prizes"
                   class="admin-sub-btn theme-btn-primary shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
             <i class="fa-solid fa-gifts"></i> คลังของรางวัล
@@ -1608,9 +1694,9 @@
               <button type="button" onclick="closePrizeFormModal()" class="text-xs opacity-75 hover:opacity-100"><i class="fa-solid fa-xmark text-base"></i></button>
             </div>
 
-            <form onsubmit="handleSavePrizeSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <form onsubmit="handleSavePrizeSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <input type="hidden" id="editPrizeId" value="" />
-              <div class="sm:col-span-2">
+              <div class="sm:col-span-2 lg:col-span-2">
                 <label class="block text-xs font-bold mb-1">ชื่อของรางวัล <span class="text-red-400">*</span></label>
                 <input type="text" id="editPrizeName" required class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm font-medium" />
               </div>
@@ -1634,14 +1720,14 @@
                 <label class="block text-xs font-bold mb-1">จำนวนคงเหลือพร้อมสุ่ม (ชิ้น) <span class="text-red-400">*</span></label>
                 <input type="number" id="editPrizeRemQty" min="0" required value="1" class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold" />
               </div>
-              <div class="sm:col-span-2 flex items-center justify-end gap-2 pt-2">
+              <div class="sm:col-span-2 flex items-end justify-end gap-2 pt-2">
                 <button type="button" onclick="closePrizeFormModal()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border" style="border-color: var(--border-card);">ยกเลิก</button>
                 <button type="submit" class="theme-btn-primary px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow"><i class="fa-solid fa-floppy-disk mr-1"></i> บันทึกของรางวัล</button>
               </div>
             </form>
           </div>
 
-          <div id="admin-prizes-list" class="space-y-2.5"></div>
+          <div id="admin-prizes-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
         </div>
       </div>
 
@@ -1652,8 +1738,8 @@
             <i class="fa-solid fa-sliders text-amber-400"></i> ตั้งค่าข้อมูลงานวัด กติการายวัน และความปลอดภัย
           </h3>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
-            <div class="sm:col-span-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 p-4 rounded-2xl border" style="background-color: var(--bg-input); border-color: var(--border-card);">
+            <div class="sm:col-span-2 lg:col-span-3">
               <label class="block text-xs font-bold mb-1">ชื่องานวัด / ชื่อกิจกรรม</label>
               <input type="text" id="setEventName" required class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold" />
             </div>
@@ -1687,21 +1773,21 @@
                 <option value="TRUE" style="color:#1c1917;">เปิด (ต้องสแกน QR ประจำวันนั้นเท่านั้น)</option>
               </select>
             </div>
-            <div class="sm:col-span-2">
+            <div>
               <label class="block text-xs font-bold mb-1">รหัสลับสร้างโทเคน QR รายวัน (Daily QR Secret)</label>
               <input type="text" id="setDailyQrSecret" required class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono font-bold" />
             </div>
             <div class="sm:col-span-2">
+              <label class="block text-xs font-bold mb-1">ตัวเลือกหมู่บ้าน / พื้นที่ (คั่นด้วยเครื่องหมายจุลภาค , )</label>
+              <input type="text" id="setVillageOptions" required class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-3">
               <label class="block text-xs font-bold mb-1">ตารางมหรสพและกิจกรรมเด่นประจำคืน (แสดงให้ประชาชนเห็น)</label>
               <input type="text" id="setHighlightSchedule" class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
             </div>
-            <div class="sm:col-span-2">
+            <div class="sm:col-span-2 lg:col-span-3">
               <label class="block text-xs font-bold mb-1">คำแนะนำจุดรับรางวัล (แสดงใต้คูปองประชาชน)</label>
               <input type="text" id="setClaimBoothGuide" class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold mb-1">ตัวเลือกหมู่บ้าน / พื้นที่ (คั่นด้วยเครื่องหมายจุลภาค , )</label>
-              <input type="text" id="setVillageOptions" required class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
             </div>
           </div>
 
@@ -1712,7 +1798,7 @@
                 <i class="fa-solid fa-crosshairs mr-1"></i>ดึงพิกัดปัจจุบันของฉันเป็นพิกัดวัด
               </button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label class="block text-xs font-bold mb-1">สถานะ Geo-Fence</label>
                 <select id="setGeofenceEnabled" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-semibold">
@@ -1735,44 +1821,46 @@
             </div>
           </div>
 
-          <div class="p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
-            <span class="text-sm font-bold flex items-center gap-2"><i class="fa-solid fa-key text-amber-400"></i> รหัส PIN แยกสิทธิ์ผู้ใช้งาน (RBAC)</span>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-bold mb-1">PIN ผู้ดูแลระบบ (Admin)</label>
-                <input type="text" id="setPinAdmin" required maxlength="8" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold mb-1">PIN พิธีกรคุมเวที (MC)</label>
-                <input type="text" id="setPinMc" required maxlength="8" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold mb-1">PIN เจ้าหน้าที่รับรางวัล (Staff)</label>
-                <input type="text" id="setPinStaff" required maxlength="8" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold" />
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
+              <span class="text-sm font-bold flex items-center gap-2"><i class="fa-solid fa-key text-amber-400"></i> รหัส PIN แยกสิทธิ์ผู้ใช้งาน (RBAC)</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-bold mb-1">PIN Admin</label>
+                  <input type="text" id="setPinAdmin" required maxlength="8" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1">PIN พิธีกร (MC)</label>
+                  <input type="text" id="setPinMc" required maxlength="8" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1">PIN จุดรับ (Staff)</label>
+                  <input type="text" id="setPinStaff" required maxlength="8" class="theme-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold" />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-sm font-bold flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-400 text-lg"></i> การแจ้งเตือนอัตโนมัติผ่าน Telegram Bot</span>
-              <div class="flex gap-2">
-                <button type="button" onclick="handleTestTelegram()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:opacity-85">
-                  <i class="fa-solid fa-paper-plane mr-1"></i>ทดสอบส่งข้อความ
-                </button>
-                <button type="button" onclick="handleSendTelegramSummary()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:opacity-85">
-                  <i class="fa-solid fa-chart-simple mr-1"></i>ส่งสรุปยอดเข้ากลุ่มทันที
-                </button>
+            <div class="p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-bold flex items-center gap-2"><i class="fa-brands fa-telegram text-sky-400 text-lg"></i> แจ้งเตือน Telegram Bot</span>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="handleTestTelegram()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:opacity-85">
+                    <i class="fa-solid fa-paper-plane mr-1"></i>ทดสอบ
+                  </button>
+                  <button type="button" onclick="handleSendTelegramSummary()" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:opacity-85">
+                    <i class="fa-solid fa-chart-simple mr-1"></i>ส่งสรุปยอด
+                  </button>
+                </div>
               </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-bold mb-1">Telegram Bot Token</label>
-                <input type="text" id="setTelegramToken" placeholder="เช่น 7123456789:AAH..." class="theme-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-mono" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold mb-1">Telegram Group Chat ID</label>
-                <input type="text" id="setTelegramChatId" placeholder="เช่น -1001234567890" class="theme-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-mono" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold mb-1">Telegram Bot Token</label>
+                  <input type="text" id="setTelegramToken" placeholder="เช่น 7123456789:AAH..." class="theme-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1">Telegram Group Chat ID</label>
+                  <input type="text" id="setTelegramChatId" placeholder="เช่น -1001234567890" class="theme-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm font-mono" />
+                </div>
               </div>
             </div>
           </div>
@@ -1818,7 +1906,7 @@
           </div>
         </div>
 
-        <div id="a4-print-sheet" class="a4-paper-preview rounded-2xl p-6 sm:p-10 shadow-2xl border border-stone-300 max-w-4xl mx-auto">
+        <div id="a4-print-sheet" class="a4-paper-preview rounded-2xl p-5 sm:p-10 shadow-2xl border border-stone-300 max-w-4xl mx-auto">
           <div class="text-center border-b-2 border-black pb-4 mb-5">
             <h2 id="a4-event-title" class="text-xl sm:text-2xl font-bold text-black">งานวัดประจำปี</h2>
             <p class="text-base sm:text-lg font-bold text-black mt-1">ทะเบียนคุมรายชื่อผู้ได้รับรางวัลและหลักฐานการส่งมอบของรางวัล</p>
@@ -1829,7 +1917,7 @@
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full border-collapse border border-black text-xs sm:text-sm text-black">
+            <table class="w-full border-collapse border border-black text-xs sm:text-sm text-black min-w-[600px]">
               <thead>
                 <tr class="bg-stone-200 font-bold text-center">
                   <th class="border border-black px-2 py-2 w-10">ที่</th>
@@ -1847,7 +1935,7 @@
 
           <div id="a4-summary-footer" class="mt-4 text-xs sm:text-sm font-bold text-black">รวมรายการทั้งหมด: 0 รายการ</div>
 
-          <div class="grid grid-cols-2 gap-8 mt-12 pt-4 text-center text-xs sm:text-sm text-black">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 mt-12 pt-4 text-center text-xs sm:text-sm text-black">
             <div class="space-y-8">
               <div>ลงชื่อ ...................................................... ผู้จัดทำรายงาน</div>
               <div>( ...................................................... )<br>เจ้าหน้าที่ฝ่ายทะเบียนและของรางวัล</div>
@@ -1903,10 +1991,9 @@
             แสดง 0 รายการ
           </div>
 
-          <div id="admin-registrations-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+          <div id="admin-registrations-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-1"></div>
         </div>
 
-        <!-- กล่องล้างข้อมูลทดสอบก่อนวันเปิดงานจริง (Reset Test Data) -->
         <div class="rounded-3xl p-5 sm:p-6 border-2 border-rose-500/50 bg-rose-950/40 shadow-lg space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1925,81 +2012,83 @@
         </div>
       </div>
 
-      <!-- ADMIN SUB-TAB 4: สร้างป้าย QR CODE รายวัน & AUDIT LOGS -->
-      <div id="admin-sub-qrlogs" class="admin-sub-view hidden space-y-5">
-        <div class="theme-card rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-base sm:text-lg font-bold flex items-center gap-2" style="color: var(--text-muted);">
-              <i class="fa-solid fa-qrcode text-amber-400"></i> สร้างป้าย QR Code ประจำวันสำหรับซุ้มหน้างาน
-            </h3>
-            <div id="qrlogs-daily-lock-status-box" class="flex items-center gap-2"></div>
-          </div>
-          <p class="text-xs sm:text-sm" style="color: var(--text-subtle);">
-            เลือกสร้างป้าย QR Code เฉพาะคืนที่ต้องการ (มีรหัสลับประจำวันป้องกันการสแกนย้อนหลังจากที่บ้าน) หรือป้ายทั่วไป
-          </p>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1">1. ลิงก์หลักของหน้าเว็บ (GitHub Pages / Web App)</label>
-              <input type="url" id="adminWebAppUrlInput" oninput="generateEventPosterQr()"
-                     placeholder="https://username.github.io/repo/"
-                     class="theme-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-mono" />
+      <!-- ADMIN SUB-TAB 4: สร้างป้าย QR CODE รายวัน & AUDIT LOGS (2 คอลัมน์บนจอใหญ่) -->
+      <div id="admin-sub-qrlogs" class="admin-sub-view hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 theme-card rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base sm:text-lg font-bold flex items-center gap-2" style="color: var(--text-muted);">
+                <i class="fa-solid fa-qrcode text-amber-400"></i> สร้างป้าย QR Code ประจำวันสำหรับซุ้มหน้างาน
+              </h3>
+              <div id="qrlogs-daily-lock-status-box" class="flex items-center gap-2"></div>
             </div>
-            <div>
-              <label class="block text-xs font-bold mb-1">2. เลือกรอบวันที่ของป้าย QR Code</label>
-              <select id="adminQrDaySelect" onchange="generateEventPosterQr()"
-                      class="theme-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold">
-                <option value="GENERAL" style="color:#1c1917;">ป้าย QR ทั่วไป (ใช้ได้ทุกวัน)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="copyWebAppUrl()"
-                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border hover:opacity-85"
-                    style="border-color: var(--border-card);">
-              <i class="fa-solid fa-copy mr-1"></i>คัดลอกลิงก์สำหรับประชาชน
-            </button>
-            <button type="button" onclick="copyStaffPortalUrl()"
-                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40 hover:opacity-85">
-              <i class="fa-solid fa-user-shield mr-1"></i>คัดลอกลิงก์สำหรับเจ้าหน้าที่ (?mode=staff)
-            </button>
-          </div>
-
-          <div id="event-qr-poster-card" class="max-w-sm mx-auto rounded-3xl p-6 text-center bg-gradient-to-b from-red-900 to-red-950 border-4 border-amber-400 text-amber-100 shadow-2xl space-y-3">
-            <div id="poster-night-badge" class="inline-block px-3 py-1 rounded-full bg-amber-400 text-red-950 text-xs font-black">
-              สแกนฟรี! ลุ้นรับรางวัลใหญ่ทุกคืน
-            </div>
-            <h4 id="poster-event-name" class="text-lg font-extrabold text-white leading-snug">งานวัดประจำปี</h4>
-            <div class="bg-white p-3.5 rounded-2xl inline-block shadow-inner border-2 border-amber-300">
-              <div id="admin-event-qrcode-box"></div>
-            </div>
-            <p id="poster-sub-caption" class="text-xs text-amber-200 font-semibold">
-              เปิดกล้องมือถือสแกน QR Code เพื่อลงทะเบียนรับหางบัตรดิจิทัล
+            <p class="text-xs sm:text-sm" style="color: var(--text-subtle);">
+              เลือกสร้างป้าย QR Code เฉพาะคืนที่ต้องการ (มีรหัสลับประจำวันป้องกันการสแกนย้อนหลังจากที่บ้าน) หรือป้ายทั่วไป
             </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold mb-1">1. ลิงก์หลักของหน้าเว็บ (GitHub Pages / Web App)</label>
+                <input type="url" id="adminWebAppUrlInput" oninput="generateEventPosterQr()"
+                       placeholder="https://username.github.io/repo/"
+                       class="theme-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">2. เลือกรอบวันที่ของป้าย QR Code</label>
+                <select id="adminQrDaySelect" onchange="generateEventPosterQr()"
+                        class="theme-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold">
+                  <option value="GENERAL" style="color:#1c1917;">ป้าย QR ทั่วไป (ใช้ได้ทุกวัน)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="copyWebAppUrl()"
+                      class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border hover:opacity-85"
+                      style="border-color: var(--border-card);">
+                <i class="fa-solid fa-copy mr-1"></i>คัดลอกลิงก์สำหรับประชาชน
+              </button>
+              <button type="button" onclick="copyStaffPortalUrl()"
+                      class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40 hover:opacity-85">
+                <i class="fa-solid fa-user-shield mr-1"></i>คัดลอกลิงก์สำหรับเจ้าหน้าที่ (?mode=staff)
+              </button>
+            </div>
+
+            <div id="event-qr-poster-card" class="max-w-sm mx-auto rounded-3xl p-6 text-center bg-gradient-to-b from-red-900 to-red-950 border-4 border-amber-400 text-amber-100 shadow-2xl space-y-3">
+              <div id="poster-night-badge" class="inline-block px-3 py-1 rounded-full bg-amber-400 text-red-950 text-xs font-black">
+                สแกนฟรี! ลุ้นรับรางวัลใหญ่ทุกคืน
+              </div>
+              <h4 id="poster-event-name" class="text-lg font-extrabold text-white leading-snug">งานวัดประจำปี</h4>
+              <div class="bg-white p-3.5 rounded-2xl inline-block shadow-inner border-2 border-amber-300">
+                <div id="admin-event-qrcode-box"></div>
+              </div>
+              <p id="poster-sub-caption" class="text-xs text-amber-200 font-semibold">
+                เปิดกล้องมือถือสแกน QR Code เพื่อลงทะเบียนรับหางบัตรดิจิทัล
+              </p>
+            </div>
+
+            <div class="text-center">
+              <button type="button" onclick="downloadEventPosterQr()"
+                      class="theme-btn-primary px-6 py-3 rounded-2xl text-sm font-extrabold shadow-lg inline-flex items-center gap-2">
+                <i class="fa-solid fa-download"></i> ดาวน์โหลดรูปป้าย QR Code (PNG)
+              </button>
+            </div>
           </div>
 
-          <div class="text-center">
-            <button type="button" onclick="downloadEventPosterQr()"
-                    class="theme-btn-primary px-6 py-3 rounded-2xl text-sm font-extrabold shadow-lg inline-flex items-center gap-2">
-              <i class="fa-solid fa-download"></i> ดาวน์โหลดรูปป้าย QR Code (PNG)
-            </button>
+          <div class="lg:col-span-5 theme-card rounded-3xl p-5 sm:p-6 shadow-lg space-y-3">
+            <h3 class="text-base sm:text-lg font-bold flex items-center gap-2" style="color: var(--text-muted);">
+              <i class="fa-solid fa-clock-rotate-left text-sky-400"></i> บันทึกประวัติการทำงานล่าสุด (Audit Logs)
+            </h3>
+            <div id="admin-audit-logs-list" class="space-y-2 max-h-[540px] overflow-y-auto pr-1 text-xs"></div>
           </div>
-        </div>
-
-        <div class="theme-card rounded-3xl p-5 sm:p-6 shadow-lg space-y-3">
-          <h3 class="text-base sm:text-lg font-bold flex items-center gap-2" style="color: var(--text-muted);">
-            <i class="fa-solid fa-clock-rotate-left text-sky-400"></i> บันทึกประวัติการทำงานล่าสุด (Audit Logs)
-          </h3>
-          <div id="admin-audit-logs-list" class="space-y-2 max-h-80 overflow-y-auto pr-1 text-xs"></div>
         </div>
       </div>
     </section>
 
-    <!-- ปุ่มเข้าสู่ระบบสำหรับเจ้าหน้าที่/คณะกรรมการ (ซ่อนอย่างเรียบร้อยด้านล่างสุดของหน้าประชาชน) -->
+    <!-- ปุ่มเข้าสู่ระบบสำหรับเจ้าหน้าที่/คณะกรรมการ -->
     <div id="citizen-staff-login-footer" class="pt-4 pb-6 text-center">
       <button type="button" onclick="promptSwitchToStaffPortal()"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs opacity-65 hover:opacity-100 border transition"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs opacity-70 hover:opacity-100 border transition"
               style="border-color: var(--border-card); color: var(--text-subtle);">
         <i class="fa-solid fa-lock"></i>
         <span>สำหรับเจ้าหน้าที่ / คณะกรรมการ (Staff / Admin)</span>
@@ -2009,39 +2098,39 @@
   </main>
 
   <!-- ========================================================================
-       BOTTOM NAVIGATION BAR เฉพาะสำหรับประชาชน (3 เมนูหลักแบบแอปมือถือ)
+       BOTTOM NAVIGATION BAR เฉพาะสำหรับประชาชน (Full-width บนมือถือ / Floating Dock บน Tablet & PC)
        ======================================================================== -->
-  <nav id="public-bottom-navbar" class="fixed bottom-0 inset-x-0 z-40 border-t shadow-2xl"
-       style="background-color: var(--nav-bg); border-color: var(--border-card);">
-    <div class="max-w-lg mx-auto grid grid-cols-3 gap-1 px-2 py-1.5">
+  <nav id="public-bottom-navbar"
+       class="fixed bottom-0 inset-x-0 md:bottom-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-xl z-40 border-t md:border md:rounded-3xl shadow-2xl backdrop-blur-md"
+       style="background-color: var(--nav-bg); border-color: var(--border-card); padding-bottom: env(safe-area-inset-bottom, 0px);">
+    <div class="grid grid-cols-3 gap-1.5 px-2.5 py-2">
       <button type="button" onclick="switchTab('register')" data-pub-tab="register"
-              class="pub-bottom-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition">
-        <i class="fa-solid fa-ticket text-lg mb-0.5"></i>
-        <span class="text-[0.72rem] font-extrabold">ลงทะเบียนวันนี้</span>
+              class="pub-bottom-btn min-h-[48px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-1.5 sm:py-2.5 px-2 rounded-2xl transition">
+        <i class="fa-solid fa-ticket text-lg"></i>
+        <span class="text-[0.72rem] sm:text-xs font-extrabold">ลงทะเบียนวันนี้</span>
       </button>
 
       <button type="button" onclick="switchTab('myticket')" data-pub-tab="myticket"
-              class="pub-bottom-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition relative">
-        <span id="myticket-win-dot" class="hidden absolute top-1.5 right-6 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
-        <i class="fa-solid fa-id-card text-lg mb-0.5"></i>
-        <span class="text-[0.72rem] font-extrabold">คูปองของฉัน</span>
+              class="pub-bottom-btn min-h-[48px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-1.5 sm:py-2.5 px-2 rounded-2xl transition relative">
+        <span id="myticket-win-dot" class="hidden absolute top-1.5 right-6 sm:right-3 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+        <i class="fa-solid fa-id-card text-lg"></i>
+        <span class="text-[0.72rem] sm:text-xs font-extrabold">คูปองของฉัน</span>
       </button>
 
       <button type="button" onclick="switchTab('winners')" data-pub-tab="winners"
-              class="pub-bottom-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition">
-        <i class="fa-solid fa-trophy text-lg mb-0.5"></i>
-        <span class="text-[0.72rem] font-extrabold">ผลรางวัลคืนนี้</span>
+              class="pub-bottom-btn min-h-[48px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 py-1.5 sm:py-2.5 px-2 rounded-2xl transition">
+        <i class="fa-solid fa-trophy text-lg"></i>
+        <span class="text-[0.72rem] sm:text-xs font-extrabold">ผลรางวัลคืนนี้</span>
       </button>
     </div>
   </nav>
 
   <!-- ========================================================================
-       JAVASCRIPT LOGIC (COMPLETE 100% - ALL 5 PHASES + PUBLIC DAILY VIEW)
+       JAVASCRIPT LOGIC (COMPLETE 100% - ALL 5 PHASES + RESPONSIVE ENHANCEMENTS)
        ======================================================================== -->
   <script>
     const URL_PARAMS = window.__SERVER_URL_PARAMS__ || { mode: 'public', day: '', code: '' };
 
-    // ตรวจสอบ URL หน้าเว็บปัจจุบันอัตโนมัติ (ใช้ลิงก์ GitHub Pages เป็นหลักในการสร้างป้าย QR Code)
     function getCurrentFrontendBaseUrl() {
       const host = window.location.hostname || '';
       if (host && !host.includes('googleusercontent.com') && !host.includes('script.google.com')) {
@@ -2068,7 +2157,6 @@
       reducedMotion: false,
       countdownInterval: null,
       winnerRefreshInterval: null,
-      // Stage Mode & Winner Board
       allWinnersCache: [],
       selectedWinnerDate: 'ALL',
       stageData: {
@@ -2082,7 +2170,6 @@
       stageAudioEnabled: true,
       lastConfirmedWinner: null,
       sessionWinners: [],
-      // Dashboard Charts & Claim Verification
       dashboardCache: null,
       demographicChartMode: 'village',
       chartInstances: {
@@ -2093,7 +2180,6 @@
       qrScannerInstance: null,
       qrScannerRunning: false,
       claimPhotoBase64: '',
-      // Admin Panel & A4 Report
       adminCache: {
         settings: {},
         prizes: [],
@@ -2104,26 +2190,50 @@
       }
     };
 
-    /**
-     * ========================================================================
-     * 1. เริ่มต้นระบบ โหลดการตั้งค่าธีม โหมดประชาชน/เจ้าหน้าที่ และโปรไฟล์เดิม
-     * ========================================================================
-     */
     document.addEventListener('DOMContentLoaded', () => {
       loadPreferences();
       loadSavedCitizenProfile();
-      applyPortalModeUI();
       updateTabStyles('register');
+
       const urlInput = document.getElementById('adminWebAppUrlInput');
       if (urlInput && !urlInput.value) {
         urlInput.value = DEFAULT_WEB_APP_URL;
       }
-      initApp();
 
-      // บังคับยืนยันรหัส PIN ทันทีหากเปิดเข้ามาผ่านลิงก์โหมดเจ้าหน้าที่ (?mode=staff)
-      if (AppState.isStaffPortalMode && AppState.unlockedRoles.size === 0) {
-        promptSwitchToStaffPortal(true);
+      const bootstrapWithParams = () => {
+        applyPortalModeUI();
+        initApp();
+        if (AppState.isStaffPortalMode && AppState.unlockedRoles.size === 0) {
+          promptSwitchToStaffPortal(true);
+        }
+      };
+
+      // รองรับการอ่าน URL Parameters ทั้งบน GitHub Pages และเมื่อเปิดผ่าน Google Apps Script โดยตรง
+      if (window.google && window.google.script && window.google.script.url && typeof window.google.script.url.getLocation === 'function') {
+        window.google.script.url.getLocation((location) => {
+          const p = (location && location.parameter) ? location.parameter : {};
+          const gasParams = {
+            mode: String(p.mode || AppState.urlParams.mode || 'public').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'public',
+            day: String(p.day || AppState.urlParams.day || '').replace(/[^0-9-]/g, '').trim(),
+            code: String(p.code || AppState.urlParams.code || '').replace(/[^a-zA-Z0-9]/g, '').trim().toUpperCase()
+          };
+          AppState.urlParams = gasParams;
+          AppState.isStaffPortalMode = gasParams.mode === 'staff';
+          bootstrapWithParams();
+        });
+      } else {
+        bootstrapWithParams();
       }
+
+      // ตรวจจับการกดปุ่ม ESC ออกจากโหมดเต็มจอหน้าเวที (Stage Mode)
+      const handleFullscreenExitSync = () => {
+        const isNativeFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (!isNativeFull && document.body.classList.contains('stage-fullscreen-mode')) {
+          exitStageFullscreen();
+        }
+      };
+      document.addEventListener('fullscreenchange', handleFullscreenExitSync);
+      document.addEventListener('webkitfullscreenchange', handleFullscreenExitSync);
     });
 
     function loadPreferences() {
@@ -2149,6 +2259,11 @@
           btn.style.color = 'var(--text-main)';
         }
       });
+
+      // อัปเดตสีตัวอักษรบนกราฟ Dashboard ทันทีเมื่อเปลี่ยนธีมสว่าง/มืด
+      if (AppState.currentTab === 'dashboard' && AppState.dashboardCache && AppState.dashboardCache.charts) {
+        renderDashboardCharts(AppState.dashboardCache.charts);
+      }
     }
 
     function setFontSize(sizeName) {
@@ -2173,40 +2288,94 @@
 
     function applyReducedMotion(isReduced) {
       AppState.reducedMotion = Boolean(isReduced);
-      document.body.classList.toggle('reduced-motion', AppState.reducedMotion);
       localStorage.setItem('temple_fair_reduced_motion', String(AppState.reducedMotion));
+      document.body.classList.toggle('reduced-motion', AppState.reducedMotion);
+
+      const btn = document.getElementById('btn-motion-toggle');
       const label = document.getElementById('motion-toggle-label');
-      if (label) label.textContent = AppState.reducedMotion ? 'ปิดไฟ' : 'แสงไฟ';
+      if (btn) {
+        const icon = btn.querySelector('i');
+        if (AppState.reducedMotion) {
+          if (icon) icon.className = 'fa-solid fa-moon text-stone-400';
+          if (label) label.textContent = 'ประหยัดแบต';
+        } else {
+          if (icon) icon.className = 'fa-solid fa-sparkles text-amber-400';
+          if (label) label.textContent = 'แสงไฟ';
+        }
+      }
     }
 
-    function promptSwitchToStaffPortal(fromUrlParam = false) {
+    function applyPortalModeUI() {
+      const isStaff = Boolean(AppState.isStaffPortalMode);
+      const staffNav = document.getElementById('staff-top-navbar');
+      const pubNav = document.getElementById('public-bottom-navbar');
+      const regSwitcher = document.getElementById('staff-reg-mode-switcher');
+      const staffFooter = document.getElementById('citizen-staff-login-footer');
+      const nextRegBtn = document.getElementById('btn-staff-next-reg');
+
+      document.body.classList.toggle('staff-mode-active', isStaff);
+      if (staffNav) staffNav.classList.toggle('hidden', !isStaff);
+      if (pubNav) pubNav.classList.toggle('hidden', isStaff);
+      if (regSwitcher) regSwitcher.classList.toggle('hidden', !isStaff);
+      if (staffFooter) staffFooter.classList.toggle('hidden', isStaff);
+      if (nextRegBtn) nextRegBtn.classList.toggle('hidden', !isStaff);
+    }
+
+    function syncDailyQrLockUI() {
+      const cfg = AppState.config;
+      if (!cfg) return;
+      const expiredAlert = document.getElementById('daily-qr-expired-alert');
+      const expiredMsg = document.getElementById('daily-qr-expired-msg');
+      const formCard = document.getElementById('registration-form-card');
+      const oneClickCard = document.getElementById('one-click-checkin-card');
+
+      const shouldBlock = Boolean(
+        cfg.dailyQrRequired &&
+        !cfg.dailyQrValid &&
+        !AppState.isStaffPortalMode &&
+        AppState.regChannel === 'Self'
+      );
+
+      if (shouldBlock) {
+        if (expiredMsg && cfg.dailyQrErrorReason) expiredMsg.textContent = cfg.dailyQrErrorReason;
+        if (expiredAlert) expiredAlert.classList.remove('hidden');
+        if (formCard) formCard.classList.add('hidden');
+        if (oneClickCard) oneClickCard.classList.add('hidden');
+      } else {
+        if (expiredAlert) expiredAlert.classList.add('hidden');
+        if (formCard) formCard.classList.remove('hidden');
+      }
+    }
+
+    function promptSwitchToStaffPortal(isInitialPrompt = false) {
       Swal.fire({
         title: 'เข้าสู่ระบบเจ้าหน้าที่ / คณะกรรมการ',
         html: `
-          <div class="text-left space-y-3 text-sm">
+          <div class="text-left space-y-3 text-sm mt-2">
             <div>
               <label class="block font-bold mb-1">เลือกบทบาทผู้ใช้งาน</label>
               <select id="swalStaffRoleSelect" class="w-full px-3 py-2.5 border rounded-xl font-semibold">
-                <option value="Admin">ผู้ดูแลระบบ (Admin - เข้าได้ทุกเมนู)</option>
-                <option value="MC">พิธีกรคุมหน้าเวที (MC - สุ่มรางวัล)</option>
-                <option value="Staff">เจ้าหน้าที่จุดแจกรางวัล / ลงทะเบียนแทน (Staff)</option>
+                <option value="Admin">ผู้ดูแลระบบ (Admin — เข้าได้ทุกเมนู)</option>
+                <option value="MC">พิธีกรหน้าเวที (MC — สุ่มรางวัล & สถิติ)</option>
+                <option value="Staff">เจ้าหน้าที่จุดงาน (Staff — จุดรับรางวัล & ลงทะเบียนแทน)</option>
               </select>
             </div>
             <div>
-              <label class="block font-bold mb-1">รหัส PIN ยืนยันสิทธิ์</label>
-              <input id="swalStaffPinInput" type="password" maxlength="8" inputmode="numeric" placeholder="กรอกรหัส PIN"
+              <label class="block font-bold mb-1">รหัส PIN ยืนยันตัวตน</label>
+              <input id="swalStaffPinInput" type="password" maxlength="8" inputmode="numeric"
+                     placeholder="กรอกรหัส PIN"
                      class="w-full px-3 py-2.5 border rounded-xl text-center text-xl tracking-widest font-mono" />
             </div>
           </div>
         `,
         showCancelButton: true,
-        confirmButtonText: 'เข้าสู่ระบบ',
-        cancelButtonText: 'กลับหน้าประชาชน',
+        confirmButtonText: 'เข้าสู่ระบบเจ้าหน้าที่',
+        cancelButtonText: isInitialPrompt ? 'สลับเป็นหน้าประชาชน' : 'ยกเลิก',
         confirmButtonColor: '#d97706',
         showLoaderOnConfirm: true,
         preConfirm: () => {
           const role = document.getElementById('swalStaffRoleSelect').value;
-          const pin = document.getElementById('swalStaffPinInput').value.trim();
+          const pin = (document.getElementById('swalStaffPinInput').value || '').trim();
           if (!pin) {
             Swal.showValidationMessage('กรุณากรอกรหัส PIN');
             return false;
@@ -2217,7 +2386,7 @@
                 if (res && res.success) {
                   AppState.unlockedRoles.add(role);
                   if (res.isAdminPin) AppState.unlockedRoles.add('Admin');
-                  resolve({ role, isAdminPin: res.isAdminPin });
+                  resolve({ role: role, isAdminPin: Boolean(res.isAdminPin) });
                 } else {
                   Swal.showValidationMessage(res?.message || 'รหัส PIN ไม่ถูกต้อง');
                   resolve(false);
@@ -2234,11 +2403,13 @@
         if (result.isConfirmed && result.value) {
           AppState.isStaffPortalMode = true;
           applyPortalModeUI();
-          const targetTab = result.value.role === 'Admin' ? 'admin' : (result.value.role === 'MC' ? 'stage' : 'claim');
-          switchTab(targetTab);
-        } else if (fromUrlParam) {
-          AppState.isStaffPortalMode = false;
-          applyPortalModeUI();
+          syncDailyQrLockUI();
+          const role = result.value.role;
+          if (role === 'Admin') switchTab('admin');
+          else if (role === 'MC') switchTab('stage');
+          else switchTab('claim');
+        } else if (isInitialPrompt) {
+          exitStaffModeToPublic();
         }
       });
     }
@@ -2247,54 +2418,8 @@
       AppState.isStaffPortalMode = false;
       setRegChannel('Self');
       applyPortalModeUI();
-      switchTab('register');
-    }
-
-    function applyPortalModeUI() {
-      const staffNav = document.getElementById('staff-top-navbar');
-      const pubBottomNav = document.getElementById('public-bottom-navbar');
-      const staffRegSwitch = document.getElementById('staff-reg-mode-switcher');
-      const staffNextBtn = document.getElementById('btn-staff-next-reg');
-      const citizenFooter = document.getElementById('citizen-staff-login-footer');
-
-      if (AppState.isStaffPortalMode) {
-        staffNav.classList.remove('hidden');
-        pubBottomNav.classList.add('hidden');
-        staffRegSwitch.classList.remove('hidden');
-        if (staffNextBtn) staffNextBtn.classList.remove('hidden');
-        if (citizenFooter) citizenFooter.classList.add('hidden');
-      } else {
-        staffNav.classList.add('hidden');
-        pubBottomNav.classList.remove('hidden');
-        staffRegSwitch.classList.add('hidden');
-        if (staffNextBtn) staffNextBtn.classList.add('hidden');
-        if (citizenFooter) citizenFooter.classList.remove('hidden');
-      }
       syncDailyQrLockUI();
-    }
-
-    /**
-     * ซิงค์การแสดงผลฟอร์มลงทะเบียนกับสถานะล็อก QR รายวัน (ปลดล็อกอัตโนมัติในโหมดเจ้าหน้าที่)
-     */
-    function syncDailyQrLockUI() {
-      const cfg = AppState.config;
-      const expiredAlert = document.getElementById('daily-qr-expired-alert');
-      const formCard = document.getElementById('registration-form-card');
-      const oneClickCard = document.getElementById('one-click-checkin-card');
-      if (!cfg || !expiredAlert || !formCard) return;
-
-      const isStaffBypass = AppState.isStaffPortalMode || AppState.regChannel === 'Staff';
-      const shouldBlockPublicQr = cfg.dailyQrRequired && !cfg.dailyQrValid && !isStaffBypass;
-
-      if (shouldBlockPublicQr) {
-        expiredAlert.classList.remove('hidden');
-        document.getElementById('daily-qr-expired-msg').textContent = cfg.dailyQrErrorReason;
-        formCard.classList.add('hidden');
-        if (oneClickCard) oneClickCard.classList.add('hidden');
-      } else {
-        expiredAlert.classList.add('hidden');
-        formCard.classList.remove('hidden');
-      }
+      switchTab('register');
     }
 
     function initApp() {
@@ -2315,7 +2440,6 @@
             `<i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(cfg.todayDate)}`;
           document.getElementById('display-cutoff-time').textContent = `${cfg.cutoffTime}`;
 
-          // ป้ายระบุรอบวันชัดเจนบนหัวหน้าจอ (Daily Round Banner)
           document.getElementById('daily-round-title').textContent =
             `🎡 รอบลงทะเบียน: คืนที่ ${cfg.nightNumber} (${formatThaiDate(cfg.todayDate)})`;
           document.getElementById('daily-round-window').textContent =
@@ -2325,15 +2449,12 @@
             document.getElementById('daily-qr-token-badge').classList.remove('hidden');
           }
 
-          // ตรวจสอบสถานะ QR รายวันหมดอายุหรือไม่ (ปลดล็อกอัตโนมัติหากอยู่ในโหมดเจ้าหน้าที่)
           syncDailyQrLockUI();
 
-          // ตารางมหรสพ & คำแนะนำจุดรับรางวัล
           document.getElementById('citizen-schedule-text').textContent = cfg.highlightSchedule;
           document.getElementById('ticket-claim-guide-text').textContent = cfg.claimBoothGuide;
           document.getElementById('instant-win-claim-guide').textContent = cfg.claimBoothGuide;
 
-          // ป้ายสถานะเปิด-ปิดรับลงทะเบียน
           const badge = document.getElementById('header-reg-badge');
           if (cfg.isRegistrationOpen) {
             badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
@@ -2343,7 +2464,6 @@
             badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-400 mr-1"></span>ปิดรับรอบวันนี้แล้ว';
           }
 
-          // เติมตัวเลือกหมู่บ้าน / พื้นที่
           const villageSelect = document.getElementById('inputVillage');
           villageSelect.innerHTML = '<option value="">-- กรุณาเลือกหมู่บ้าน / พื้นที่ --</option>';
           (cfg.villageOptions || []).forEach(v => {
@@ -2354,7 +2474,6 @@
             villageSelect.appendChild(opt);
           });
 
-          // ตรวจสอบ Geo-Fence
           if (cfg.geofenceEnabled) {
             document.getElementById('geofence-status-box').classList.remove('hidden');
             fetchUserGPS(false);
@@ -2372,11 +2491,6 @@
         .getInitialAppData(AppState.urlParams);
     }
 
-    /**
-     * ========================================================================
-     * 1.5 ระบบจดจำข้อมูลเดิม (1-Click Daily Check-in) & ตรวจคูปองวันนี้ทันที
-     * ========================================================================
-     */
     function loadSavedCitizenProfile() {
       try {
         const raw = localStorage.getItem('temple_fair_citizen_profile');
@@ -2412,7 +2526,6 @@
       const cfg = AppState.config;
       if (!p || !p.phone || !cfg) return;
 
-      // แสดงการ์ด 1-Click Check-in ในหน้าลงทะเบียน (หากยังไม่ปิด QR รายวัน)
       if ((!cfg.dailyQrRequired || cfg.dailyQrValid) && !AppState.isStaffPortalMode) {
         const card = document.getElementById('one-click-checkin-card');
         card.classList.remove('hidden');
@@ -2421,7 +2534,6 @@
           `${maskPhoneClient(p.phone)} • ${p.villageArea} (${p.ageGroup})`;
       }
 
-      // เติมค่าลงในฟอร์มอัตโนมัติเผื่อผู้ใช้ต้องการแก้ไข
       document.getElementById('inputFullName').value = p.fullName || '';
       document.getElementById('inputPhone').value = p.phone || '';
       const vSelect = document.getElementById('inputVillage');
@@ -2432,7 +2544,6 @@
         });
       }
 
-      // ค้นหาสิทธิ์ล่าสุดจาก Server เพื่อตรวจว่าวันนี้ลงทะเบียนแล้วหรือยัง และถูกรางวัลหรือไม่
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success || !res.tickets || res.tickets.length === 0) return;
@@ -2444,13 +2555,11 @@
           }
 
           const latestTicket = res.tickets[0];
-          // ตรวจสอบว่ามีคูปองไหนถูกรางวัลหรือไม่
           const wonTicket = res.tickets.find(t => t.prizesWon && t.prizesWon.length > 0);
           if (wonTicket) {
             showInstantWinBanner(wonTicket);
           }
 
-          // เตรียมแสดงคูปองล่าสุดในแท็บ "คูปองของฉัน"
           populateDigitalTicketUI({
             ticketId: latestTicket.ticketId,
             timestamp: latestTicket.timestamp,
@@ -2461,7 +2570,6 @@
             eventName: cfg.eventName
           });
 
-          // หากวันนี้ลงทะเบียนเรียบร้อยแล้วและเปิดสแกน QR เข้ามา ให้สลับไปหน้าคูปองของวันนี้ให้ทันที!
           if (latestTicket.regDate === cfg.todayDate && !AppState.isStaffPortalMode) {
             document.getElementById('one-click-checkin-card').classList.add('hidden');
             switchTab('myticket');
@@ -2539,9 +2647,6 @@
       }
     }
 
-    /**
-     * บัตรสะสมแต้มมาเที่ยวงานวัดรายคืน (Daily Attendance Stamp Card)
-     */
     function renderAttendanceStampCard() {
       const grid = document.getElementById('attendance-stamps-grid');
       const badge = document.getElementById('stamp-progress-badge');
@@ -2567,8 +2672,8 @@
           `;
         } else {
           return `
-            <div class="p-2.5 rounded-2xl border border-dashed text-center space-y-1 opacity-65"
-                 style="background-color: var(--bg-input); border-color: var(--border-card);">
+          <div class="shrink-0 w-56 sm:w-auto p-3 rounded-2xl border flex flex-col justify-between gap-2 transition hover:scale-[1.02]"
+               style="background-color: var(--bg-input); border-color: var(--border-card);">
               <div class="w-8 h-8 mx-auto rounded-full border border-dashed flex items-center justify-center text-xs"
                    style="border-color: var(--border-card);">
                 ${d.nightIndex}
@@ -2585,11 +2690,6 @@
       }
     }
 
-    /**
-     * ========================================================================
-     * 1.6 เสี่ยงเซียมซีดิจิทัลประจำวัน (Daily E-Siamsee / Lucky Blessing)
-     * ========================================================================
-     */
     const SIAMSEE_FORTUNES = [
       { no: 1, luck: 'มหาโชคลาภ', poem: 'ใบที่หนึ่งพึงสมอารมณ์หมาย ทำสิ่งใดสำเร็จดังใจฝัน โชคลาภใหญ่ไหลมาไม่เว้นวัน ทั้งคืนนี้มีลุ้นรางวัลใหญ่เอย' },
       { no: 5, luck: 'ดีเยี่ยม', poem: 'ใบที่ห้าฟ้าเปิดทางสว่างใส เดินงานวัดเบิกบานสำราญใจ มิตรสหายเกื้อหนุนบุญนำพา ทรัพย์สินเงินทองไหลมาเทมา' },
@@ -2638,7 +2738,14 @@
 
     function downloadSiamseeImage() {
       const card = document.getElementById('siamsee-result-card');
-      html2canvas(card, { scale: 2, backgroundColor: null }).then((canvas) => {
+      Swal.fire({
+        title: 'กำลังสร้างรูปใบเซียมซี...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      html2canvas(card, { scale: 2, backgroundColor: null, useCORS: true }).then((canvas) => {
+        Swal.close();
         const dataUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
         link.download = 'เซียมซีงานวัดประจำวัน.png';
@@ -2646,22 +2753,29 @@
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+
+        Swal.fire({
+          title: 'สร้างรูปใบเซียมซีสำเร็จ!',
+          html: `
+            <p class="text-xs text-gray-600 mb-2">หากเปิดผ่านแอป LINE สามารถ<b>แตะค้างที่รูปด้านล่าง</b>เพื่อบันทึกลงเครื่องและแชร์ให้เพื่อนได้ทันที</p>
+            <img src="${dataUrl}" class="mx-auto rounded-xl border shadow-md max-h-72" alt="Siamsee" />
+          `,
+          confirmButtonText: 'ปิดหน้าต่าง',
+          confirmButtonColor: '#d97706'
+        });
+      }).catch(() => {
+        Swal.fire('ไม่สามารถบันทึกรูปอัตโนมัติได้', 'กรุณาใช้วิธีแคปภาพหน้าจอ (Screenshot) แทน', 'info');
       });
     }
 
-    /**
-     * ========================================================================
-     * 2. แถบไฟวิ่ง LED, โชว์ของรางวัลคืนนี้ & นาฬิกานับถอยหลัง
-     * ========================================================================
-     */
     function updateLedMarqueeTicker() {
       const track = document.getElementById('led-marquee-track');
       if (!track || !AppState.config) return;
 
-      const eventName = AppState.config.eventName || 'งานวัดประจำปี';
+      const eventName = escapeHtml(AppState.config.eventName || 'งานวัดประจำปี');
       const todayCount = Number(AppState.liveStats?.todayRegCount || 0).toLocaleString();
       const totalCount = Number(AppState.liveStats?.totalRegCount || 0).toLocaleString();
-      const cutoff = AppState.config.cutoffTime || '23:59';
+      const cutoff = escapeHtml(AppState.config.cutoffTime || '23:59');
       const latestWin = AppState.liveStats?.latestWinner;
 
       const items = [
@@ -2671,7 +2785,7 @@
       ];
 
       if (latestWin && latestWin.fullName) {
-        items.push(`<span class="text-pink-300">• 🏆 ผู้โชคดีล่าสุด: <b>${latestWin.fullName}</b> รับรางวัล <b>${latestWin.prizeName}</b></span>`);
+        items.push(`<span class="text-pink-300">• 🏆 ผู้โชคดีล่าสุด: <b>${escapeHtml(latestWin.fullName)}</b> รับรางวัล <b>${escapeHtml(latestWin.prizeName)}</b></span>`);
       }
 
       const fullHtml = items.join(' ') + ' ' + items.join(' ');
@@ -2700,16 +2814,16 @@
         }
 
         return `
-          <div class="shrink-0 w-56 p-3 rounded-2xl border flex flex-col justify-between gap-2 transition hover:scale-[1.02]"
+          <div class="shrink-0 w-56 lg:w-auto p-3 rounded-2xl border flex flex-col justify-between gap-2 transition hover:scale-[1.02]"
                style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex items-center justify-between gap-1.5">
               <span class="px-2 py-0.5 rounded-lg text-[0.68rem] font-extrabold" style="${badgeStyle}">
-                ${labelText}
+                ${escapeHtml(labelText)}
               </span>
               <i class="fa-solid ${iconClass} text-base"></i>
             </div>
             <div class="font-extrabold text-sm leading-snug line-clamp-2" style="color: var(--text-main);">
-              ${p.prizeName}
+              ${escapeHtml(p.prizeName)}
             </div>
             <div class="pt-1.5 border-t flex items-center justify-between text-[0.7rem]"
                  style="border-color: var(--border-card); color: var(--text-subtle);">
@@ -2737,7 +2851,6 @@
         const now = new Date();
         let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetH, targetM, 59);
 
-        // รองรับเวลาปิดรับข้ามเที่ยงคืน (เช่น เปิด 18:00 ปิด 01:00)
         if (targetH < openH && now.getHours() >= openH) {
           target.setDate(target.getDate() + 1);
         }
@@ -2765,14 +2878,8 @@
       AppState.countdownInterval = setInterval(updateClock, 1000);
     }
 
-    /**
-     * ========================================================================
-     * 3. ระบบนำทาง (Navigation) รองรับทั้ง 3 แท็บประชาชน และ 7 แท็บเจ้าหน้าที่
-     * ========================================================================
-     */
     function hasPermissionForRole(requiredRole) {
       if (!requiredRole) return true;
-      // สิทธิ์ Admin สามารถเข้าใช้งานได้ทุกบทบาท (Admin, MC, Staff) โดยไม่ต้องกรอก PIN ซ้ำ
       if (AppState.unlockedRoles.has('Admin')) return true;
       if (requiredRole === 'Staff') {
         return AppState.unlockedRoles.has('Staff') || AppState.unlockedRoles.has('MC');
@@ -2799,7 +2906,6 @@
         stopClaimQrScanner();
       }
 
-      // จัดการตัวจับเวลารีเฟรชผลรางวัลอัตโนมัติทุก 30 วินาที
       if (AppState.winnerRefreshInterval) {
         clearInterval(AppState.winnerRefreshInterval);
         AppState.winnerRefreshInterval = null;
@@ -2830,7 +2936,6 @@
     }
 
     function updateTabStyles(activeTab) {
-      // อัปเดตแถบเมนูล่างสำหรับประชาชน
       document.querySelectorAll('.pub-bottom-btn').forEach(btn => {
         if (btn.dataset.pubTab === activeTab) {
           btn.style.backgroundColor = 'var(--accent-primary)';
@@ -2843,7 +2948,6 @@
         }
       });
 
-      // อัปเดตแถบเมนูบนสำหรับเจ้าหน้าที่
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         const tabColor = btn.dataset.tabColor || 'var(--accent-primary)';
         if (btn.dataset.tab === activeTab) {
@@ -2917,11 +3021,6 @@
       });
     }
 
-    /**
-     * ========================================================================
-     * 4. โหมดเจ้าหน้าที่ลงทะเบียนแทน & อ่านพิกัด GPS
-     * ========================================================================
-     */
     function requestStaffAssistMode() {
       if (hasPermissionForRole('Staff')) {
         setRegChannel('Staff');
@@ -2983,11 +3082,6 @@
       );
     }
 
-    /**
-     * ========================================================================
-     * 5. บันทึกลงทะเบียนรายวันและแสดงคูปองหางบัตรดิจิทัล
-     * ========================================================================
-     */
     function handleRegisterSubmit(e) {
       e.preventDefault();
 
@@ -3039,7 +3133,6 @@
             updateLedMarqueeTicker();
           }
 
-          // บันทึกโปรไฟล์ไว้ในเครื่องเฉพาะกรณีประชาชนลงทะเบียนด้วยตนเอง
           if (AppState.regChannel === 'Self') {
             saveCitizenProfile({ fullName, phone, villageArea, ageGroup }, res.ticket.attendedDates);
             document.getElementById('one-click-checkin-card').classList.add('hidden');
@@ -3137,11 +3230,6 @@
       });
     }
 
-    /**
-     * ========================================================================
-     * 6. ค้นหาคูปองย้อนหลังด้วยเบอร์โทรศัพท์หรือรหัสสิทธิ์
-     * ========================================================================
-     */
     function handleLookupTicket(e) {
       e.preventDefault();
       const query = document.getElementById('lookupQueryInput').value.trim();
@@ -3217,11 +3305,6 @@
       }, true, 'แสดงคูปองหางบัตรดิจิทัลของท่าน');
     }
 
-    /**
-     * ========================================================================
-     * 7. หน้าประกาศรายชื่อผู้โชคดี (WINNER BOARD)
-     * ========================================================================
-     */
     function loadWinnerBoard(silent = false) {
       const listEl = document.getElementById('winner-board-list');
       if (!silent) {
@@ -3330,31 +3413,26 @@
               <div class="flex items-center justify-between gap-2 mb-1.5">
                 <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold"
                       style="background-color: var(--accent-primary); color: var(--accent-text-on-primary);">
-                  <i class="fa-solid fa-award mr-1"></i>${w.prizeName}
+                  <i class="fa-solid fa-award mr-1"></i>${escapeHtml(w.prizeName)}
                 </span>
                 ${statusBadge}
               </div>
 
-              <div class="text-base sm:text-lg font-extrabold leading-snug mt-2">${w.fullName}</div>
+              <div class="text-base sm:text-lg font-extrabold leading-snug mt-2">${escapeHtml(w.fullName)}</div>
               <div class="text-xs sm:text-sm font-semibold mt-0.5" style="color: var(--text-muted);">
-                รหัสสิทธิ์: <span class="font-mono">${w.ticketId}</span> • โทร: ${w.phoneMasked}
+                รหัสสิทธิ์: <span class="font-mono">${escapeHtml(w.ticketId)}</span> • โทร: ${escapeHtml(w.phoneMasked)}
               </div>
             </div>
 
             <div class="pt-2 border-t flex items-center justify-between text-[0.72rem]"
                  style="border-color: var(--border-card); color: var(--text-subtle);">
               <span><i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(w.drawDate)}</span>
-              <span><i class="fa-regular fa-clock mr-1"></i>${w.drawTimestamp.split(' ')[1] || ''} น.</span>
+              <span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(w.drawTimestamp.split(' ')[1] || '')} น.</span>
             </div>
           </div>`;
       }).join('');
     }
 
-    /**
-     * ========================================================================
-     * 8. ระบบเสียงสังเคราะห์หน้าเวที (Web Audio API)
-     * ========================================================================
-     */
     let _audioCtx = null;
     function getAudioCtx() {
       if (!_audioCtx) {
@@ -3436,11 +3514,6 @@
       } catch (e) {}
     }
 
-    /**
-     * ========================================================================
-     * 9. หน้าจอสุ่มรางวัลหน้าเวที (STAGE MODE)
-     * ========================================================================
-     */
     function toggleStageFullscreen() {
       const isFull = document.body.classList.toggle('stage-fullscreen-mode');
       const btn = document.getElementById('btn-stage-fullscreen');
@@ -3587,6 +3660,13 @@
         return;
       }
 
+      // ตรวจสอบจำนวนของรางวัลคงเหลือก่อนเริ่มหมุนวงล้อ
+      const selectedPrize = (AppState.stageData.prizes || []).find(p => p.prizeId === prizeId);
+      if (!selectedPrize || Number(selectedPrize.remainingQty) <= 0) {
+        Swal.fire('ของรางวัลรายการนี้หมดสต็อกแล้ว', 'กรุณาเลือกของรางวัลรายการถัดไปก่อนเริ่มสุ่มใหม่', 'warning');
+        return;
+      }
+
       const candidates = getActiveCandidatePool();
       if (!candidates || candidates.length === 0) {
         Swal.fire('ไม่มีรายชื่อผู้มีสิทธิ์สุ่ม', 'ไม่พบรายชื่อผู้ลงทะเบียนในกลุ่มที่เลือก หรือทุกคนได้รับรางวัลครบแล้ว', 'warning');
@@ -3696,7 +3776,6 @@
           const winner = res.winner;
           AppState.lastConfirmedWinner = winner;
 
-          // ตัดรายชื่อผู้โชคดีออกจาก Pool และลดจำนวนรางวัลในหน่วยความจำทันที ป้องกันการกดสุ่มซ้ำก่อน Server รีโหลดเสร็จ
           if (AppState.stageData.preventRepeatWinner) {
             AppState.stageData.todayCandidates = (AppState.stageData.todayCandidates || []).filter(c => c.ticketId !== winner.ticketId);
             AppState.stageData.allCandidates = (AppState.stageData.allCandidates || []).filter(c => c.ticketId !== winner.ticketId);
@@ -3795,7 +3874,6 @@
           const item = AppState.sessionWinners.find(w => w.winId === target.winId);
           if (item) item.forfeited = true;
 
-          // ตัดรายชื่อผู้สละสิทธิ์ออกจาก Pool ฝั่ง Client ทันทีป้องกันกดสุ่มซ้ำระหว่างรอรีโหลด
           AppState.stageData.todayCandidates = (AppState.stageData.todayCandidates || []).filter(c => c.ticketId !== target.ticketId);
           AppState.stageData.allCandidates = (AppState.stageData.allCandidates || []).filter(c => c.ticketId !== target.ticketId);
           updateStagePoolDisplay();
@@ -3831,19 +3909,14 @@
       `).join('');
     }
 
-    /**
-     * ========================================================================
-     * 10. หน้า DASHBOARD สถิติขั้นสูง & จุดตรวจรับรางวัล
-     * ========================================================================
-     */
     function loadDashboardAnalytics() {
       const tableBox = document.getElementById('dash-winners-table-container');
-      tableBox.innerHTML = '<div class="text-center py-6 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังประมวลผลสถิติและกราฟ...</div>';
+      tableBox.innerHTML = '<div class="col-span-full text-center py-6 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังประมวลผลสถิติและกราฟ...</div>';
 
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
-            tableBox.innerHTML = `<div class="text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดสถิติไม่สำเร็จ'}</div>`;
+            tableBox.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดสถิติไม่สำเร็จ'}</div>`;
             return;
           }
 
@@ -3861,7 +3934,7 @@
           applyDashboardFilters();
         })
         .withFailureHandler((err) => {
-          tableBox.innerHTML = `<div class="text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+          tableBox.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
         })
         .getDashboardAnalytics();
     }
@@ -4039,7 +4112,7 @@
 
       countEl.textContent = `แสดง ${list.length} รายการ`;
       if (list.length === 0) {
-        container.innerHTML = '<div class="text-center py-8 rounded-2xl border text-xs sm:text-sm" style="background-color: var(--bg-input); border-color: var(--border-card);">ไม่พบรายการตามเงื่อนไขที่เลือก</div>';
+        container.innerHTML = '<div class="col-span-full text-center py-8 rounded-2xl border text-xs sm:text-sm" style="background-color: var(--bg-input); border-color: var(--border-card);">ไม่พบรายการตามเงื่อนไขที่เลือก</div>';
         return;
       }
 
@@ -4118,9 +4191,6 @@
       btnStop.classList.add('hidden');
     }
 
-    /**
-     * สแกน QR Code สำรองจากไฟล์รูปภาพหรือภาพถ่าย (แก้ปัญหากล้องสดถูกบล็อกในแอป LINE)
-     */
     function scanQrFromUploadedImage(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -4317,11 +4387,6 @@
         .confirmPrizeClaim({ winId: winId, photoBase64: AppState.claimPhotoBase64, staffNote: staffNote });
     }
 
-    /**
-     * ========================================================================
-     * 11. หน้าผู้ดูแลระบบ (ADMIN PANEL + DAILY QR GENERATOR + A4 REPORT)
-     * ========================================================================
-     */
     function switchAdminSubTab(subName) {
       document.querySelectorAll('.admin-sub-view').forEach(el => el.classList.add('hidden'));
       const target = document.getElementById(`admin-sub-${subName}`);
@@ -4345,12 +4410,12 @@
 
     function loadAdminPanelData() {
       const prizesListEl = document.getElementById('admin-prizes-list');
-      prizesListEl.innerHTML = '<div class="text-center py-6 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดข้อมูลแอดมิน...</div>';
+      prizesListEl.innerHTML = '<div class="col-span-full text-center py-6 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดข้อมูลแอดมิน...</div>';
 
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
-            prizesListEl.innerHTML = `<div class="text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดข้อมูลไม่สำเร็จ'}</div>`;
+            prizesListEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดข้อมูลไม่สำเร็จ'}</div>`;
             return;
           }
 
@@ -4378,7 +4443,7 @@
           generateEventPosterQr();
         })
         .withFailureHandler((err) => {
-          prizesListEl.innerHTML = `<div class="text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+          prizesListEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
         })
         .getAdminFullData();
     }
@@ -4426,17 +4491,14 @@
         .saveAdminSettings({ DAILY_QR_REQUIRED: nextVal });
     }
 
-    /**
-     * จัดการรายชื่อผู้ลงทะเบียนทั้งหมด (ค้นหา / แก้ไข / ส่งออก CSV / ล้างข้อมูลทดสอบ)
-     */
     function loadAdminRegistrations() {
       const listEl = document.getElementById('admin-registrations-list');
-      listEl.innerHTML = '<div class="text-center py-6 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดรายชื่อผู้ลงทะเบียน...</div>';
+      listEl.innerHTML = '<div class="col-span-full text-center py-6 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังโหลดรายชื่อผู้ลงทะเบียน...</div>';
 
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
-            listEl.innerHTML = `<div class="text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดข้อมูลไม่สำเร็จ'}</div>`;
+            listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดข้อมูลไม่สำเร็จ'}</div>`;
             return;
           }
           AppState.adminCache.registrations = res.registrations || [];
@@ -4448,7 +4510,7 @@
           renderAdminRegistrationsTable();
         })
         .withFailureHandler((err) => {
-          listEl.innerHTML = `<div class="text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+          listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
         })
         .getAdminRegistrations();
     }
@@ -4475,7 +4537,7 @@
       summaryEl.textContent = `แสดง ${list.length.toLocaleString()} รายการ (จากทั้งหมด ${(AppState.adminCache.registrations || []).length.toLocaleString()} รายการ)`;
 
       if (list.length === 0) {
-        listEl.innerHTML = '<div class="text-center py-8 rounded-2xl border text-xs sm:text-sm opacity-75" style="background-color: var(--bg-input); border-color: var(--border-card);">ไม่พบรายชื่อผู้ลงทะเบียน</div>';
+        listEl.innerHTML = '<div class="col-span-full text-center py-8 rounded-2xl border text-xs sm:text-sm opacity-75" style="background-color: var(--bg-input); border-color: var(--border-card);">ไม่พบรายชื่อผู้ลงทะเบียน</div>';
         return;
       }
 
@@ -4484,15 +4546,15 @@
              style="background-color: var(--bg-input); border-color: var(--border-card);">
           <div class="space-y-0.5 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${r.ticketId}</span>
-              <span class="font-extrabold text-sm">${r.fullName}</span>
-              <span class="text-xs font-mono" style="color: var(--text-muted);">${r.phone}</span>
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${escapeHtml(r.ticketId)}</span>
+              <span class="font-extrabold text-sm">${escapeHtml(r.fullName)}</span>
+              <span class="text-xs font-mono" style="color: var(--text-muted);">${escapeHtml(r.phone)}</span>
             </div>
             <div class="text-[0.72rem]" style="color: var(--text-subtle);">
-              ${r.villageArea} • ${r.ageGroup} • วันที่ ${formatThaiDate(r.regDate)} (${r.regChannel}) • สถานะ: <b>${r.status}</b>
+              ${escapeHtml(r.villageArea)} • ${escapeHtml(r.ageGroup)} • วันที่ ${formatThaiDate(r.regDate)} (${escapeHtml(r.regChannel)}) • สถานะ: <b>${escapeHtml(r.status)}</b>
             </div>
           </div>
-          <button type="button" onclick="openEditRegistrationModal('${r.ticketId}')"
+          <button type="button" onclick="openEditRegistrationModal('${escapeHtml(r.ticketId)}')"
                   class="px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-85 shrink-0"
                   style="border-color: var(--border-card);">
             <i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไข
@@ -4507,25 +4569,25 @@
 
       const villages = AppState.config?.villageOptions || [reg.villageArea];
       const villageOptsHtml = villages.map(v =>
-        `<option value="${v}" ${v === reg.villageArea ? 'selected' : ''}>${v}</option>`
+        `<option value="${escapeHtml(v)}" ${v === reg.villageArea ? 'selected' : ''}>${escapeHtml(v)}</option>`
       ).join('');
 
       const ages = ['ต่ำกว่า 18 ปี', '18-25 ปี', '26-40 ปี', '41-60 ปี', '60 ปีขึ้นไป'];
       const ageOptsHtml = ages.map(a =>
-        `<option value="${a}" ${a === reg.ageGroup ? 'selected' : ''}>${a}</option>`
+        `<option value="${escapeHtml(a)}" ${a === reg.ageGroup ? 'selected' : ''}>${escapeHtml(a)}</option>`
       ).join('');
 
       Swal.fire({
-        title: `แก้ไขข้อมูล (${reg.ticketId})`,
+        title: `แก้ไขข้อมูล (${escapeHtml(reg.ticketId)})`,
         html: `
           <div class="text-left space-y-3 text-sm">
             <div>
               <label class="block font-bold mb-1">ชื่อ - นามสกุล</label>
-              <input id="swalEditFullName" type="text" value="${reg.fullName}" class="w-full px-3 py-2 border rounded-xl" />
+              <input id="swalEditFullName" type="text" value="${escapeHtml(reg.fullName)}" class="w-full px-3 py-2 border rounded-xl" />
             </div>
             <div>
               <label class="block font-bold mb-1">เบอร์โทรศัพท์ (10 หลัก)</label>
-              <input id="swalEditPhone" type="tel" maxlength="10" value="${reg.phone}" class="w-full px-3 py-2 border rounded-xl font-mono" />
+              <input id="swalEditPhone" type="tel" maxlength="10" value="${escapeHtml(reg.phone)}" class="w-full px-3 py-2 border rounded-xl font-mono" />
             </div>
             <div>
               <label class="block font-bold mb-1">หมู่บ้าน / พื้นที่</label>
@@ -4674,7 +4736,7 @@
       const listEl = document.getElementById('admin-prizes-list');
       const prizes = AppState.adminCache.prizes || [];
       if (prizes.length === 0) {
-        listEl.innerHTML = '<div class="text-center py-8 text-sm opacity-75">ยังไม่มีรายการของรางวัล</div>';
+        listEl.innerHTML = '<div class="col-span-full text-center py-8 text-sm opacity-75">ยังไม่มีรายการของรางวัล</div>';
         return;
       }
 
@@ -5056,7 +5118,15 @@
     function downloadEventPosterQr() {
       const posterEl = document.getElementById('event-qr-poster-card');
       if (!posterEl) return;
-      html2canvas(posterEl, { scale: 2.5, backgroundColor: null }).then((canvas) => {
+
+      Swal.fire({
+        title: 'กำลังสร้างรูปป้าย QR Code...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      html2canvas(posterEl, { scale: 2.5, backgroundColor: null, useCORS: true }).then((canvas) => {
+        Swal.close();
         const dataUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
         link.download = 'ป้ายสแกนQR_ลงทะเบียนงานวัด.png';
@@ -5064,6 +5134,18 @@
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+
+        Swal.fire({
+          title: 'สร้างรูปป้าย QR Code สำเร็จ!',
+          html: `
+            <p class="text-xs text-gray-600 mb-2">หากเปิดผ่านแอป LINE หรือมือถือ สามารถ<b>แตะค้างที่รูปด้านล่าง</b>เพื่อบันทึกลงเครื่องและส่งพิมพ์ได้ทันที</p>
+            <img src="${dataUrl}" class="mx-auto rounded-xl border shadow-md max-h-72" alt="QR Poster" />
+          `,
+          confirmButtonText: 'ปิดหน้าต่าง',
+          confirmButtonColor: '#d97706'
+        });
+      }).catch(() => {
+        Swal.fire('ไม่สามารถบันทึกรูปอัตโนมัติได้', 'กรุณาใช้วิธีแคปภาพหน้าจอแทน', 'info');
       });
     }
 
@@ -5078,20 +5160,24 @@
         <div class="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2"
              style="background-color: var(--bg-input); border-color: var(--border-card);">
           <div>
-            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold mr-1.5">${l.role}</span>
-            <span class="font-bold">${l.action}</span>:
-            <span style="color: var(--text-subtle);">${l.detail}</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold mr-1.5">${escapeHtml(l.role)}</span>
+            <span class="font-bold">${escapeHtml(l.action)}</span>:
+            <span style="color: var(--text-subtle);">${escapeHtml(l.detail)}</span>
           </div>
-          <span class="font-mono text-[0.7rem] opacity-75">${l.timestamp}</span>
+          <span class="font-mono text-[0.7rem] opacity-75">${escapeHtml(l.timestamp)}</span>
         </div>
       `).join('');
     }
 
-    /**
-     * ========================================================================
-     * 12. ฟังก์ชันช่วยแปลงวันที่ พ.ศ. และ Mask เบอร์โทรฝั่ง Client
-     * ========================================================================
-     */
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function maskPhoneClient(phone) {
       const digits = String(phone || '').replace(/[^0-9]/g, '');
       if (digits.length === 10) {
