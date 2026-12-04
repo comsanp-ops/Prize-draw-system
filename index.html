@@ -30,7 +30,7 @@
 
   <!-- ตั้งค่าตัวเชื่อมต่อ API (รองรับทั้ง GitHub Pages ผ่าน fetch() และ Google Apps Script โดยตรง) -->
   <script>
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwcOMnVTHYus8o-aylsfct66-Otl0aKy2DHSd9RaAn4P9-AvybfL0JFgqVQSBEFmW28EA/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzREdelrZFCchy9egjP9XfK4IXwub_JwnKFn-K7HKj8kvH3v1kUBGBXgWzr-2R9RCigZA/exec';
 
     (function initClientUrlParams() {
       const sp = new URLSearchParams(window.location.search);
@@ -46,6 +46,18 @@
         return;
       }
 
+      const callGasViaGetFallback = (action, args) => {
+        const queryUrl = `${GAS_API_URL}?action=${encodeURIComponent(action)}&args=${encodeURIComponent(JSON.stringify(args || []))}`;
+        return fetch(queryUrl, {
+          method: 'GET',
+          mode: 'cors',
+          redirect: 'follow'
+        }).then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        });
+      };
+
       const createRunner = (onSuccess, onFailure) => {
         return new Proxy({}, {
           get(_target, prop) {
@@ -54,12 +66,15 @@
             if (prop === 'withUserObject') return () => createRunner(onSuccess, onFailure);
 
             return (...args) => {
+              const actionName = String(prop);
+              const payloadStr = JSON.stringify({ action: actionName, args: args });
+
               fetch(GAS_API_URL, {
                 method: 'POST',
                 mode: 'cors',
                 redirect: 'follow',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: String(prop), args: args })
+                body: payloadStr
               })
                 .then((response) => {
                   if (!response.ok) {
@@ -70,11 +85,26 @@
                 .then((data) => {
                   if (typeof onSuccess === 'function') onSuccess(data);
                 })
-                .catch((err) => {
-                  if (typeof onFailure === 'function') {
-                    onFailure(err);
+                .catch((postErr) => {
+                  // หากเบราว์เซอร์ (เช่น Firefox) บล็อก POST 302 Redirect และขนาดข้อมูลไม่ใหญ่ ให้ลองส่งผ่าน GET อัตโนมัติ
+                  if (payloadStr.length < 3500) {
+                    callGasViaGetFallback(actionName, args)
+                      .then((data) => {
+                        if (typeof onSuccess === 'function') onSuccess(data);
+                      })
+                      .catch(() => {
+                        const friendlyErr = new Error(
+                          'ไม่สามารถเชื่อมต่อฐานข้อมูล Google Apps Script ได้ (กรุณาตรวจสอบว่า Deploy Web App เป็น "ทุกคน / Anyone" และอัปเดต New Version แล้ว)'
+                        );
+                        if (typeof onFailure === 'function') onFailure(friendlyErr);
+                        else console.error(`[GAS API Error: ${actionName}]`, postErr);
+                      });
                   } else {
-                    console.error(`[GAS API Error: ${String(prop)}]`, err);
+                    const friendlyErr = new Error(
+                      'ไม่สามารถส่งข้อมูลไปยัง Google Apps Script ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตหรือสิทธิ์การ Deploy Web App (Anyone)'
+                    );
+                    if (typeof onFailure === 'function') onFailure(friendlyErr);
+                    else console.error(`[GAS API Error: ${actionName}]`, postErr);
                   }
                 });
             };
@@ -756,20 +786,19 @@
       <div id="led-marquee-track" class="led-marquee-track">
         <span>🎡 ยินดีต้อนรับสู่งานวัด! สแกน QR Code ลงทะเบียนฟรี ลุ้นรับของรางวัลมากมายทุกคืน</span>
         <span class="text-cyan-300">• 🎁 1 เบอร์โทรศัพท์ / 1 สิทธิ์ต่อวัน แสดงหางบัตรดิจิทัลรับรางวัลหน้าเวที</span>
-        <!-- คอลัมน์ขวา (โชว์ของรางวัลคืนนี้ & กำหนดการงานวัด - Sticky บนคอมพิวเตอร์) -->
-        <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-          <!-- แถบโชว์เฉพาะของรางวัลคืนนี้ & รางวัลใหญ่ -->
-          <div id="prize-showcase-section" class="hidden theme-card rounded-3xl p-4 sm:p-5 shadow-lg space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-1.5" style="color: var(--text-muted);">
-                <i class="fa-solid fa-gift text-amber-400 animate-bounce"></i> ของรางวัลรอลุ้นแจกคืนนี้ & รางวัลใหญ่
-              </h3>
-              <span class="sm:hidden text-[0.7rem] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
-                เลื่อนดู <i class="fa-solid fa-arrow-right ml-0.5"></i>
-              </span>
-            </div>
-            <!-- สไลด์แนวนอนบนมือถือ และแสดงเป็น Grid 2 คอลัมน์บนแท็บเล็ตและคอมพิวเตอร์ -->
-            <div id="prize-showcase-track" class="flex sm:grid sm:grid-cols-2 items-stretch gap-3 overflow-x-auto sm:overflow-visible no-scrollbar pb-1"></div>
+        <span class="text-pink-300">• ✨ อย่าลืมบันทึกภาพคูปองเก็บไว้ในเครื่องเพื่อยืนยันรับรางวัล</span>
+      </div>
+    </div>
+
+    <!-- ป้ายระบุรอบวันประจำคืน (Daily Round Banner) -->
+    <div id="daily-round-banner" class="theme-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-base shrink-0">
+          <i class="fa-solid fa-moon"></i>
+        </span>
+        <div>
+          <div id="daily-round-title" class="text-sm sm:text-base font-extrabold" style="color: var(--text-muted);">
+            🎡 รอบลงทะเบียน: คืนที่ 1
           </div>
           <div id="daily-round-window" class="text-xs sm:text-sm" style="color: var(--text-subtle);">
             เปิดรับสแกนลงทะเบียนประจำวัน
