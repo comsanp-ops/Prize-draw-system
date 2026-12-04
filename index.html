@@ -2265,7 +2265,7 @@
       if (AppState.thaiClockInterval) clearInterval(AppState.thaiClockInterval);
       const tick = () => {
         const th = getThailandNowParts();
-        safeSetHtml('header-thai-clock', `<i class="fa-regular fa-clock mr-1"></i>${th.fullTimeStr} น.`);
+        safeSetHtml('header-thai-clock', `<i class="fa-regular fa-clock mr-1"></i>เวลา ${th.fullTimeStr} น.`);
       };
       tick();
       AppState.thaiClockInterval = setInterval(tick, 1000);
@@ -2514,12 +2514,17 @@
           AppState.liveStats = res.liveStats || { todayRegCount: 0, totalRegCount: 0, latestWinner: null };
 
           const cfg = res.config;
+          const safeOpenTime = sanitizeTimeHHMM(cfg.openTime, '00:00');
+          const safeCutoffTime = sanitizeTimeHHMM(cfg.cutoffTime, '23:59');
+          cfg.openTime = safeOpenTime;
+          cfg.cutoffTime = safeCutoffTime;
+
           safeSetText('header-event-name', cfg.eventName);
-          safeSetHtml('header-thai-date', `<i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(cfg.todayDate)}`);
-          safeSetText('display-cutoff-time', `${cfg.cutoffTime}`);
+          safeSetHtml('header-thai-date', `<i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(cfg.todayDate, true)}`);
+          safeSetText('display-cutoff-time', `${safeCutoffTime}`);
 
           safeSetText('daily-round-title', `🎡 รอบลงทะเบียน: คืนที่ ${cfg.nightNumber} (${formatThaiDate(cfg.todayDate)})`);
-          safeSetText('daily-round-window', `เปิดรับสแกนเวลา ${cfg.openTime} – ${cfg.cutoffTime} น. • 1 เบอร์โทร / 1 สิทธิ์ต่อคืน`);
+          safeSetText('daily-round-window', `เปิดรับสแกนเวลา ${safeOpenTime} – ${safeCutoffTime} น. • 1 เบอร์โทร / 1 สิทธิ์ต่อคืน`);
 
           if (cfg.dailyQrRequired && cfg.dailyQrValid) {
             document.getElementById('daily-qr-token-badge')?.classList.remove('hidden');
@@ -3276,7 +3281,7 @@
       safeSetText('ticket-phone', ticket.phoneMasked);
       safeSetText('ticket-village', ticket.villageArea);
       safeSetText('ticket-date', formatThaiDate(ticket.regDate));
-      safeSetText('ticket-time', ticket.timestamp);
+      safeSetText('ticket-time', formatThaiDateTime(ticket.timestamp, false));
 
       const qrContainer = document.getElementById('ticket-qrcode-box');
       if (qrContainer) {
@@ -3548,7 +3553,7 @@
             <div class="pt-2 border-t flex items-center justify-between text-[0.72rem]"
                  style="border-color: var(--border-card); color: var(--text-subtle);">
               <span><i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(w.drawDate)}</span>
-              <span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(w.drawTimestamp.split(' ')[1] || '')} น.</span>
+              <span><i class="fa-regular fa-clock mr-1"></i>${formatThaiTimeOnly(w.drawTimestamp)}</span>
             </div>
           </div>`;
       }).join('');
@@ -4251,7 +4256,7 @@
                 <span class="px-2 py-0.5 rounded-full text-[0.68rem] font-bold border ${badgeClass}">${escapeHtml(w.claimStatus)}</span>
               </div>
               <div class="text-xs" style="color: var(--text-subtle);">
-                รางวัล: <b style="color: var(--text-main);">${escapeHtml(w.prizeName)}</b> • โทร: ${escapeHtml(w.phoneMasked)} • วันที่สุ่ม: ${formatThaiDate(w.drawDate)}
+                รางวัล: <b style="color: var(--text-main);">${escapeHtml(w.prizeName)}</b> • โทร: ${escapeHtml(w.phoneMasked)} • สุ่มเมื่อ: ${formatThaiDateTime(w.drawTimestamp, false)}
               </div>
             </div>
             <div class="flex items-center gap-2">${photoBtn}</div>
@@ -4666,7 +4671,7 @@
               <span class="text-xs font-mono" style="color: var(--text-muted);">${escapeHtml(r.phone)}</span>
             </div>
             <div class="text-[0.72rem]" style="color: var(--text-subtle);">
-              ${escapeHtml(r.villageArea)} • ${escapeHtml(r.ageGroup)} • วันที่ ${formatThaiDate(r.regDate)} (${escapeHtml(r.regChannel)}) • สถานะ: <b>${escapeHtml(r.status)}</b>
+              ${escapeHtml(r.villageArea)} • ${escapeHtml(r.ageGroup)} • ลงทะเบียน: ${formatThaiDateTime(r.timestamp, false)} (${escapeHtml(r.regChannel)}) • สถานะ: <b>${escapeHtml(r.status)}</b>
             </div>
           </div>
           <button type="button" onclick="openEditRegistrationModal('${escapeHtml(r.ticketId)}')"
@@ -5110,9 +5115,16 @@
       filtered.reverse();
 
       const eventName = AppState.adminCache.settings?.EVENT_NAME || AppState.config?.eventName || 'งานวัดประจำปี';
+      const nowTh = getThailandNowParts();
+      const printedThaiDate = new Date().toLocaleDateString('th-TH', {
+        timeZone: 'Asia/Bangkok',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
       safeSetText('a4-event-title', eventName);
       safeSetText('a4-report-period', `ประจำวันที่: ${fDate === 'ALL' ? 'รวมทุกวันจัดงาน' : formatThaiDate(fDate)}`);
-      safeSetText('a4-report-printed-at', `วันที่พิมพ์เอกสาร: ${new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'long', day: 'numeric' })}`);
+      safeSetText('a4-report-printed-at', `วันที่พิมพ์เอกสาร: ${printedThaiDate} เวลา ${nowTh.timeStr} น.`);
 
       const tbody = document.getElementById('a4-report-tbody');
       if (filtered.length === 0) {
@@ -5274,7 +5286,7 @@
             <span class="font-bold">${escapeHtml(l.action)}</span>:
             <span style="color: var(--text-subtle);">${escapeHtml(l.detail)}</span>
           </div>
-          <span class="font-mono text-[0.7rem] opacity-75">${escapeHtml(l.timestamp)}</span>
+          <span class="font-mono text-[0.7rem] opacity-75">${formatThaiDateTime(l.timestamp, true)}</span>
         </div>
       `).join('');
     }
@@ -5296,14 +5308,51 @@
       return 'XXX-XXX-XXXX';
     }
 
-    function formatThaiDate(isoDateStr) {
-      if (!isoDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoDateStr)) return isoDateStr || '-';
+    function sanitizeTimeHHMM(val, fallback = '00:00') {
+      const str = String(val || '').trim();
+      const match = str.match(/(?:^|\s)(\d{1,2}):(\d{2})(?::\d{2})?/);
+      if (match) {
+        return `${match[1].padStart(2, '0')}:${match[2]}`;
+      }
+      return fallback;
+    }
+
+    function formatThaiDate(isoDateStr, includeWeekday = false) {
+      const raw = String(isoDateStr || '').trim().substring(0, 10);
+      if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return isoDateStr || '-';
       const months = [
         'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
         'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
       ];
-      const [y, m, d] = isoDateStr.split('-').map(Number);
-      return `${d} ${months[m - 1]} ${y + 543}`;
+      const weekdays = [
+        'วันอาทิตย์ที่', 'วันจันทร์ที่', 'วันอังคารที่', 'วันพุธที่',
+        'วันพฤหัสบดีที่', 'วันศุกร์ที่', 'วันเสาร์ที่'
+      ];
+      const [y, m, d] = raw.split('-').map(Number);
+      const baseText = `${d} ${months[m - 1]} ${y + 543}`;
+      if (!includeWeekday) return baseText;
+
+      const dt = new Date(`${raw}T12:00:00+07:00`);
+      const dayLabel = !isNaN(dt.getTime()) ? `${weekdays[dt.getDay()]} ` : '';
+      return `${dayLabel}${baseText}`;
+    }
+
+    function formatThaiDateTime(isoDateTimeStr, includeSeconds = false) {
+      const str = String(isoDateTimeStr || '').trim();
+      if (!str) return '-';
+      const datePart = str.substring(0, 10);
+      const thaiDate = formatThaiDate(datePart, false);
+      const timeMatch = str.match(/[\sT](\d{2}:\d{2})(?::(\d{2}))?/);
+      if (!timeMatch) return thaiDate;
+      const hm = timeMatch[1];
+      const sec = timeMatch[2] || '00';
+      return includeSeconds ? `${thaiDate} ${hm}:${sec} น.` : `${thaiDate} เวลา ${hm} น.`;
+    }
+
+    function formatThaiTimeOnly(isoDateTimeStr) {
+      const str = String(isoDateTimeStr || '').trim();
+      const timeMatch = str.match(/[\sT](\d{2}:\d{2})/);
+      return timeMatch ? `เวลา ${timeMatch[1]} น.` : '-';
     }
   </script>
 </body>
