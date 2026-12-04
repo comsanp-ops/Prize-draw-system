@@ -28,7 +28,7 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
 
-  <!-- ตั้งค่าตัวเชื่อมต่อ API (รองรับทั้ง GitHub Pages ผ่าน fetch() และ Google Apps Script โดยตรง) -->
+  <!-- ตั้งค่าตัวเชื่อมต่อ API (รองรับทั้ง GitHub Pages ผ่าน fetch() + GET Fallback และ Google Apps Script โดยตรง) -->
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwcOMnVTHYus8o-aylsfct66-Otl0aKy2DHSd9RaAn4P9-AvybfL0JFgqVQSBEFmW28EA/exec';
 
@@ -86,7 +86,6 @@
                   if (typeof onSuccess === 'function') onSuccess(data);
                 })
                 .catch((postErr) => {
-                  // หากเบราว์เซอร์ (เช่น Firefox) บล็อก POST 302 Redirect และขนาดข้อมูลไม่ใหญ่ ให้ลองส่งผ่าน GET อัตโนมัติ
                   if (payloadStr.length < 3500) {
                     callGasViaGetFallback(actionName, args)
                       .then((data) => {
@@ -153,7 +152,7 @@
       }
     }
 
-    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องกรอกข้อมูล และเพิ่มความลื่นไหลของการแตะบนหน้าจอสัมผัส */
+    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องกรอกข้อมูล */
     input, select, textarea {
       font-size: 16px;
     }
@@ -162,25 +161,10 @@
       touch-action: manipulation;
     }
 
-    /* ปรับขนาดหน้าต่างแจ้งเตือน SweetAlert2 ให้พอดีกับหน้าจอมือถือ แท็บเล็ต และคอมพิวเตอร์ */
     .swal2-popup {
       max-width: calc(100vw - 1.5rem) !important;
       border-radius: 1.5rem !important;
       font-family: 'Prompt', sans-serif !important;
-    }
-
-    @media (min-width: 768px) {
-      body {
-        padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
-      }
-      body.staff-mode-active {
-        padding-bottom: 2.5rem;
-      }
-    }
-
-    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องกรอกข้อมูล */
-    input, select, textarea {
-      font-size: 16px;
     }
 
     /* ========================================================================
@@ -676,8 +660,11 @@
             <h1 id="header-event-name" class="font-extrabold text-sm sm:text-base lg:text-lg leading-tight truncate">
               กำลังโหลดข้อมูลงานวัด...
             </h1>
-            <div class="flex flex-wrap items-center gap-2 text-xs mt-0.5" style="color: var(--text-subtle);">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs mt-0.5" style="color: var(--text-subtle);">
               <span id="header-thai-date"><i class="fa-regular fa-calendar mr-1"></i>--/--/----</span>
+              <span id="header-thai-clock" class="font-mono font-bold text-amber-300">
+                <i class="fa-regular fa-clock mr-1"></i>--:--:-- น.
+              </span>
               <span id="header-reg-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-pulse"></span>เปิดลงทะเบียน
               </span>
@@ -903,12 +890,12 @@
                 </p>
               </div>
 
-              <!-- นาฬิกานับถอยหลังปิดรับสิทธิ์แบบเรียลไทม์ -->
+              <!-- นาฬิกานับถอยหลังปิดรับสิทธิ์แบบเรียลไทม์ (เวลาไทย UTC+7) -->
               <div id="live-countdown-box" class="text-right shrink-0 px-3.5 py-2 rounded-2xl border shadow-inner"
                    style="background-color: var(--bg-input); border-color: var(--accent-primary);">
                 <div class="text-[0.68rem] font-bold flex items-center justify-end gap-1" style="color: var(--text-subtle);">
                   <i class="fa-solid fa-stopwatch text-amber-400"></i>
-                  <span>ปิดรับรอบวันนี้ในอีก (<span id="display-cutoff-time">--:--</span> น.)</span>
+                  <span id="countdown-status-caption">ปิดรับรอบวันนี้ในอีก (<span id="display-cutoff-time">--:--</span> น.)</span>
                 </div>
                 <div id="live-countdown-clock" class="font-mono font-black text-base sm:text-lg tracking-wider mt-0.5 text-amber-400">
                   -- : -- : --
@@ -933,7 +920,6 @@
             </div>
 
             <form id="regForm" onsubmit="handleRegisterSubmit(event)" class="space-y-4">
-              <!-- จัดเรียง 2 คอลัมน์บนแท็บเล็ตและคอมพิวเตอร์ -->
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label for="inputFullName" class="block text-sm font-bold mb-1.5">
@@ -1027,7 +1013,6 @@
 
         <!-- คอลัมน์ขวา (โชว์ของรางวัลคืนนี้ & กำหนดการงานวัด - เรียงข้างฟอร์มบนคอมพิวเตอร์) -->
         <div class="lg:col-span-5 space-y-4">
-          <!-- แถบโชว์เฉพาะของรางวัลคืนนี้ & รางวัลใหญ่ -->
           <div id="prize-showcase-section" class="hidden theme-card rounded-3xl p-4 sm:p-5 shadow-lg space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-1.5" style="color: var(--text-muted);">
@@ -1037,11 +1022,9 @@
                 เลื่อนดู <i class="fa-solid fa-arrow-right ml-0.5"></i>
               </span>
             </div>
-            <!-- สไลด์แนวนอนบนมือถือ/แท็บเล็ต และแสดงเป็น Grid บนคอมพิวเตอร์ -->
             <div id="prize-showcase-track" class="flex lg:grid lg:grid-cols-2 items-stretch gap-3 overflow-x-auto lg:overflow-visible no-scrollbar pb-1"></div>
           </div>
 
-          <!-- ตารางมหรสพและกิจกรรมประจำคืน -->
           <div class="theme-card rounded-3xl p-4 sm:p-5 shadow-md space-y-2.5">
             <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
               <i class="fa-solid fa-bullhorn text-amber-400"></i> กำหนดการและกิจกรรมเด่นคืนนี้
@@ -1082,7 +1065,6 @@
 
         <!-- คอลัมน์ซ้าย: คูปองหางบัตรดิจิทัลของฉัน (Sticky บนคอมพิวเตอร์) -->
         <div class="lg:col-span-6 lg:sticky lg:top-24 space-y-4">
-          <!-- การ์ดแจ้งเตือนกรณีประชาชนเปิดดูหน้าคูปองก่อนลงทะเบียน -->
           <div id="eticket-empty-state" class="theme-card rounded-3xl p-6 sm:p-8 text-center space-y-3.5 shadow-lg border border-dashed"
                style="border-color: var(--accent-primary);">
             <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-3xl">
@@ -1102,7 +1084,6 @@
             </button>
           </div>
 
-          <!-- ส่วนแสดงผลคูปองหางบัตรดิจิทัล (Digital E-Ticket) -->
           <div id="eticket-result-wrapper" class="hidden space-y-4">
             <div class="flex items-center justify-between">
               <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2" style="color: var(--text-muted);">
@@ -1464,7 +1445,6 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <!-- คอลัมน์ซ้าย: กล้องสแกนและช่องค้นหา (Sticky บนคอมพิวเตอร์) -->
           <div class="lg:col-span-5 lg:sticky lg:top-24 p-4 rounded-2xl border space-y-3" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-sm font-bold flex items-center gap-2">
@@ -1504,7 +1484,6 @@
             </form>
           </div>
 
-          <!-- คอลัมน์ขวา: ผลตรวจสอบและบันทึกหลักฐานภาพถ่าย -->
           <div class="lg:col-span-7">
             <div id="claim-verification-result" class="hidden space-y-4"></div>
           </div>
@@ -2155,7 +2134,7 @@
   </nav>
 
   <!-- ========================================================================
-       JAVASCRIPT LOGIC (COMPLETE 100% - ALL 5 PHASES + RESPONSIVE ENHANCEMENTS)
+       JAVASCRIPT LOGIC (COMPLETE 100% - ALL 5 PHASES + THAILAND TIMEZONE UTC+7)
        ======================================================================== -->
   <script>
     const URL_PARAMS = window.__SERVER_URL_PARAMS__ || { mode: 'public', day: '', code: '' };
@@ -2169,6 +2148,68 @@
     }
 
     const DEFAULT_WEB_APP_URL = getCurrentFrontendBaseUrl();
+
+    /* ========================================================================
+       ฟังก์ชันมาตรฐานเวลาประเทศไทย (Asia/Bangkok, UTC+7) ทั่วทั้งระบบ
+       ======================================================================== */
+    function getThailandNowParts() {
+      const now = new Date();
+      try {
+        const fmt = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Bangkok',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        });
+        const parts = fmt.formatToParts(now);
+        const map = {};
+        parts.forEach((p) => { map[p.type] = p.value; });
+        const hr = map.hour === '24' ? '00' : map.hour;
+        return {
+          isoDate: `${map.year}-${map.month}-${map.day}`,
+          hours: parseInt(hr, 10),
+          minutes: parseInt(map.minute, 10),
+          seconds: parseInt(map.second, 10),
+          timeStr: `${hr}:${map.minute}`,
+          fullTimeStr: `${hr}:${map.minute}:${map.second}`
+        };
+      } catch (e) {
+        const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const thDate = new Date(utcMs + (7 * 3600000));
+        const y = thDate.getFullYear();
+        const m = String(thDate.getMonth() + 1).padStart(2, '0');
+        const d = String(thDate.getDate()).padStart(2, '0');
+        const hr = String(thDate.getHours()).padStart(2, '0');
+        const min = String(thDate.getMinutes()).padStart(2, '0');
+        const sec = String(thDate.getSeconds()).padStart(2, '0');
+        return {
+          isoDate: `${y}-${m}-${d}`,
+          hours: thDate.getHours(),
+          minutes: thDate.getMinutes(),
+          seconds: thDate.getSeconds(),
+          timeStr: `${hr}:${min}`,
+          fullTimeStr: `${hr}:${min}:${sec}`
+        };
+      }
+    }
+
+    function getThailandDateISO() {
+      return getThailandNowParts().isoDate;
+    }
+
+    function safeSetText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
+
+    function safeSetHtml(id, html) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
 
     const AppState = {
       isStaffPortalMode: URL_PARAMS.mode === 'staff',
@@ -2184,6 +2225,7 @@
       savedProfile: null,
       attendedDates: [],
       reducedMotion: false,
+      thaiClockInterval: null,
       countdownInterval: null,
       winnerRefreshInterval: null,
       allWinnersCache: [],
@@ -2219,10 +2261,21 @@
       }
     };
 
+    function startThailandRealtimeClock() {
+      if (AppState.thaiClockInterval) clearInterval(AppState.thaiClockInterval);
+      const tick = () => {
+        const th = getThailandNowParts();
+        safeSetHtml('header-thai-clock', `<i class="fa-regular fa-clock mr-1"></i>${th.fullTimeStr} น.`);
+      };
+      tick();
+      AppState.thaiClockInterval = setInterval(tick, 1000);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       loadPreferences();
       loadSavedCitizenProfile();
       updateTabStyles('register');
+      startThailandRealtimeClock();
 
       const urlInput = document.getElementById('adminWebAppUrlInput');
       if (urlInput && !urlInput.value) {
@@ -2237,7 +2290,6 @@
         }
       };
 
-      // รองรับการอ่าน URL Parameters ทั้งบน GitHub Pages และเมื่อเปิดผ่าน Google Apps Script โดยตรง
       if (window.google && window.google.script && window.google.script.url && typeof window.google.script.url.getLocation === 'function') {
         window.google.script.url.getLocation((location) => {
           const p = (location && location.parameter) ? location.parameter : {};
@@ -2254,7 +2306,6 @@
         bootstrapWithParams();
       }
 
-      // ตรวจจับการกดปุ่ม ESC ออกจากโหมดเต็มจอหน้าเวที (Stage Mode)
       const handleFullscreenExitSync = () => {
         const isNativeFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
         if (!isNativeFull && document.body.classList.contains('stage-fullscreen-mode')) {
@@ -2289,7 +2340,6 @@
         }
       });
 
-      // อัปเดตสีตัวอักษรบนกราฟ Dashboard ทันทีเมื่อเปลี่ยนธีมสว่าง/มืด
       if (AppState.currentTab === 'dashboard' && AppState.dashboardCache && AppState.dashboardCache.charts) {
         renderDashboardCharts(AppState.dashboardCache.charts);
       }
@@ -2464,47 +2514,48 @@
           AppState.liveStats = res.liveStats || { todayRegCount: 0, totalRegCount: 0, latestWinner: null };
 
           const cfg = res.config;
-          document.getElementById('header-event-name').textContent = cfg.eventName;
-          document.getElementById('header-thai-date').innerHTML =
-            `<i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(cfg.todayDate)}`;
-          document.getElementById('display-cutoff-time').textContent = `${cfg.cutoffTime}`;
+          safeSetText('header-event-name', cfg.eventName);
+          safeSetHtml('header-thai-date', `<i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(cfg.todayDate)}`);
+          safeSetText('display-cutoff-time', `${cfg.cutoffTime}`);
 
-          document.getElementById('daily-round-title').textContent =
-            `🎡 รอบลงทะเบียน: คืนที่ ${cfg.nightNumber} (${formatThaiDate(cfg.todayDate)})`;
-          document.getElementById('daily-round-window').textContent =
-            `เปิดรับสแกนเวลา ${cfg.openTime} – ${cfg.cutoffTime} น. • 1 เบอร์โทร / 1 สิทธิ์ต่อคืน`;
+          safeSetText('daily-round-title', `🎡 รอบลงทะเบียน: คืนที่ ${cfg.nightNumber} (${formatThaiDate(cfg.todayDate)})`);
+          safeSetText('daily-round-window', `เปิดรับสแกนเวลา ${cfg.openTime} – ${cfg.cutoffTime} น. • 1 เบอร์โทร / 1 สิทธิ์ต่อคืน`);
 
           if (cfg.dailyQrRequired && cfg.dailyQrValid) {
-            document.getElementById('daily-qr-token-badge').classList.remove('hidden');
+            document.getElementById('daily-qr-token-badge')?.classList.remove('hidden');
           }
 
           syncDailyQrLockUI();
 
-          document.getElementById('citizen-schedule-text').textContent = cfg.highlightSchedule;
-          document.getElementById('ticket-claim-guide-text').textContent = cfg.claimBoothGuide;
-          document.getElementById('instant-win-claim-guide').textContent = cfg.claimBoothGuide;
+          safeSetText('citizen-schedule-text', cfg.highlightSchedule);
+          safeSetText('ticket-claim-guide-text', cfg.claimBoothGuide);
+          safeSetText('instant-win-claim-guide', cfg.claimBoothGuide);
 
           const badge = document.getElementById('header-reg-badge');
-          if (cfg.isRegistrationOpen) {
-            badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-pulse"></span>เปิดลงทะเบียน';
-          } else {
-            badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-red-500/20 text-red-400 border border-red-500/30';
-            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-400 mr-1"></span>ปิดรับรอบวันนี้แล้ว';
+          if (badge) {
+            if (cfg.isRegistrationOpen) {
+              badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+              badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1 animate-pulse"></span>เปิดลงทะเบียน';
+            } else {
+              badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[0.7rem] font-semibold bg-red-500/20 text-red-400 border border-red-500/30';
+              badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-400 mr-1"></span>ปิดรับรอบวันนี้แล้ว';
+            }
           }
 
           const villageSelect = document.getElementById('inputVillage');
-          villageSelect.innerHTML = '<option value="">-- กรุณาเลือกหมู่บ้าน / พื้นที่ --</option>';
-          (cfg.villageOptions || []).forEach(v => {
-            const opt = document.createElement('option');
-            opt.value = v;
-            opt.textContent = v;
-            opt.style.color = '#1c1917';
-            villageSelect.appendChild(opt);
-          });
+          if (villageSelect) {
+            villageSelect.innerHTML = '<option value="">-- กรุณาเลือกหมู่บ้าน / พื้นที่ --</option>';
+            (cfg.villageOptions || []).forEach(v => {
+              const opt = document.createElement('option');
+              opt.value = v;
+              opt.textContent = v;
+              opt.style.color = '#1c1917';
+              villageSelect.appendChild(opt);
+            });
+          }
 
           if (cfg.geofenceEnabled) {
-            document.getElementById('geofence-status-box').classList.remove('hidden');
+            document.getElementById('geofence-status-box')?.classList.remove('hidden');
             fetchUserGPS(false);
           }
 
@@ -2546,8 +2597,8 @@
     function clearSavedCitizenProfile() {
       AppState.savedProfile = null;
       localStorage.removeItem('temple_fair_citizen_profile');
-      document.getElementById('one-click-checkin-card').classList.add('hidden');
-      document.getElementById('regForm').reset();
+      document.getElementById('one-click-checkin-card')?.classList.add('hidden');
+      document.getElementById('regForm')?.reset();
     }
 
     function checkExistingDailyTicketForReturningUser() {
@@ -2557,14 +2608,15 @@
 
       if ((!cfg.dailyQrRequired || cfg.dailyQrValid) && !AppState.isStaffPortalMode) {
         const card = document.getElementById('one-click-checkin-card');
-        card.classList.remove('hidden');
-        document.getElementById('returning-user-name').textContent = p.fullName;
-        document.getElementById('returning-user-meta').textContent =
-          `${maskPhoneClient(p.phone)} • ${p.villageArea} (${p.ageGroup})`;
+        if (card) card.classList.remove('hidden');
+        safeSetText('returning-user-name', p.fullName);
+        safeSetText('returning-user-meta', `${maskPhoneClient(p.phone)} • ${p.villageArea} (${p.ageGroup})`);
       }
 
-      document.getElementById('inputFullName').value = p.fullName || '';
-      document.getElementById('inputPhone').value = p.phone || '';
+      const nameInput = document.getElementById('inputFullName');
+      const phoneInput = document.getElementById('inputPhone');
+      if (nameInput) nameInput.value = p.fullName || '';
+      if (phoneInput) phoneInput.value = p.phone || '';
       const vSelect = document.getElementById('inputVillage');
       if (vSelect && p.villageArea) vSelect.value = p.villageArea;
       if (p.ageGroup) {
@@ -2600,7 +2652,7 @@
           });
 
           if (latestTicket.regDate === cfg.todayDate && !AppState.isStaffPortalMode) {
-            document.getElementById('one-click-checkin-card').classList.add('hidden');
+            document.getElementById('one-click-checkin-card')?.classList.add('hidden');
             switchTab('myticket');
           }
         })
@@ -2649,7 +2701,7 @@
           }
 
           saveCitizenProfile(p, res.ticket.attendedDates);
-          document.getElementById('one-click-checkin-card').classList.add('hidden');
+          document.getElementById('one-click-checkin-card')?.classList.add('hidden');
           renderDigitalTicket(res.ticket, res.alreadyRegistered, res.message);
         })
         .withFailureHandler((err) => {
@@ -2701,9 +2753,9 @@
           `;
         } else {
           return `
-          <div class="shrink-0 w-56 sm:w-auto p-3 rounded-2xl border flex flex-col justify-between gap-2 transition hover:scale-[1.02]"
-               style="background-color: var(--bg-input); border-color: var(--border-card);">
-              <div class="w-8 h-8 mx-auto rounded-full border border-dashed flex items-center justify-center text-xs"
+            <div class="p-2.5 rounded-2xl border text-center space-y-1 opacity-75"
+                 style="background-color: var(--bg-input); border-color: var(--border-card);">
+              <div class="w-8 h-8 mx-auto rounded-full border border-dashed flex items-center justify-center text-xs font-bold"
                    style="border-color: var(--border-card);">
                 ${d.nightIndex}
               </div>
@@ -2732,7 +2784,7 @@
     ];
 
     function shakeDailySiamsee() {
-      const todayKey = `temple_siamsee_${AppState.config?.todayDate || new Date().toISOString().slice(0, 10)}`;
+      const todayKey = `temple_siamsee_${AppState.config?.todayDate || getThailandDateISO()}`;
       const saved = localStorage.getItem(todayKey);
       if (saved) {
         displaySiamseeFortune(JSON.parse(saved));
@@ -2757,12 +2809,12 @@
     }
 
     function displaySiamseeFortune(fortune) {
-      document.getElementById('siamsee-action-area').classList.add('hidden');
+      document.getElementById('siamsee-action-area')?.classList.add('hidden');
       const card = document.getElementById('siamsee-result-card');
-      card.classList.remove('hidden');
-      document.getElementById('siamsee-number-title').textContent = `เซียมซีใบที่ ${fortune.no}`;
-      document.getElementById('siamsee-luck-level').textContent = `ระดับดวงชะตา: ${fortune.luck}`;
-      document.getElementById('siamsee-poem-text').textContent = fortune.poem;
+      if (card) card.classList.remove('hidden');
+      safeSetText('siamsee-number-title', `เซียมซีใบที่ ${fortune.no}`);
+      safeSetText('siamsee-luck-level', `ระดับดวงชะตา: ${fortune.luck}`);
+      safeSetText('siamsee-poem-text', fortune.poem);
     }
 
     function downloadSiamseeImage() {
@@ -2867,40 +2919,78 @@
     function startLiveCutoffCountdown(openStr, cutoffStr) {
       if (AppState.countdownInterval) clearInterval(AppState.countdownInterval);
       const clockEl = document.getElementById('live-countdown-clock');
+      const captionEl = document.getElementById('countdown-status-caption');
       if (!clockEl || !cutoffStr) return;
 
       const updateClock = () => {
+        const th = getThailandNowParts();
+        const nowSecOfDay = (th.hours * 3600) + (th.minutes * 60) + th.seconds;
+
         const openParts = String(openStr || '00:00').split(':');
         const openH = parseInt(openParts[0] || '0', 10);
+        const openM = parseInt(openParts[1] || '0', 10);
+        const openSecOfDay = (openH * 3600) + (openM * 60);
 
-        const parts = String(cutoffStr).split(':');
-        const targetH = parseInt(parts[0] || '23', 10);
-        const targetM = parseInt(parts[1] || '59', 10);
+        const cutParts = String(cutoffStr).split(':');
+        const cutH = parseInt(cutParts[0] || '23', 10);
+        const cutM = parseInt(cutParts[1] || '59', 10);
+        const cutSecOfDay = (cutH * 3600) + (cutM * 60) + 59;
 
-        const now = new Date();
-        let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetH, targetM, 59);
+        const isOvernight = cutSecOfDay < openSecOfDay;
 
-        if (targetH < openH && now.getHours() >= openH) {
-          target.setDate(target.getDate() + 1);
+        // กรณีช่วงเวลาปกติ (ไม่ข้ามเที่ยงคืน) และยังไม่ถึงเวลาเปิดรับ
+        if (!isOvernight && nowSecOfDay < openSecOfDay) {
+          const waitSec = openSecOfDay - nowSecOfDay;
+          const hrs = String(Math.floor(waitSec / 3600)).padStart(2, '0');
+          const mins = String(Math.floor((waitSec % 3600) / 60)).padStart(2, '0');
+          const secs = String(waitSec % 60).padStart(2, '0');
+          if (captionEl) captionEl.textContent = `เปิดรับรอบวันนี้ในอีก (${openStr} น.)`;
+          clockEl.textContent = `${hrs} : ${mins} : ${secs}`;
+          clockEl.classList.remove('text-rose-400');
+          clockEl.classList.add('text-sky-400');
+          return;
         }
 
-        const diffMs = target.getTime() - now.getTime();
+        // กรณีจัดงานข้ามเที่ยงคืน และอยู่ในช่วงกลางวันหลังปิดรอบแล้ว
+        if (isOvernight && nowSecOfDay > cutSecOfDay && nowSecOfDay < openSecOfDay) {
+          const waitSec = openSecOfDay - nowSecOfDay;
+          const hrs = String(Math.floor(waitSec / 3600)).padStart(2, '0');
+          const mins = String(Math.floor((waitSec % 3600) / 60)).padStart(2, '0');
+          const secs = String(waitSec % 60).padStart(2, '0');
+          if (captionEl) captionEl.textContent = `เปิดรับรอบถัดไปในอีก (${openStr} น.)`;
+          clockEl.textContent = `${hrs} : ${mins} : ${secs}`;
+          clockEl.classList.remove('text-rose-400');
+          clockEl.classList.add('text-sky-400');
+          return;
+        }
 
-        if (diffMs <= 0) {
+        let diffSec = 0;
+        if (!isOvernight) {
+          diffSec = cutSecOfDay - nowSecOfDay;
+        } else {
+          diffSec = nowSecOfDay >= openSecOfDay
+            ? ((86400 - nowSecOfDay) + cutSecOfDay)
+            : (cutSecOfDay - nowSecOfDay);
+        }
+
+        if (captionEl) {
+          captionEl.innerHTML = `ปิดรับรอบวันนี้ในอีก (<span id="display-cutoff-time">${escapeHtml(cutoffStr)}</span> น.)`;
+        }
+
+        if (diffSec <= 0) {
           clockEl.textContent = 'ปิดรับรอบวันนี้แล้ว';
-          clockEl.classList.remove('text-amber-400');
+          clockEl.classList.remove('text-amber-400', 'text-sky-400');
           clockEl.classList.add('text-rose-400');
           return;
         }
 
-        const totalSec = Math.floor(diffMs / 1000);
-        const hrs = String(Math.floor(totalSec / 3600)).padStart(2, '0');
-        const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-        const secs = String(totalSec % 60).padStart(2, '0');
+        const hrs = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+        const secs = String(diffSec % 60).padStart(2, '0');
 
         clockEl.textContent = `${hrs} : ${mins} : ${secs}`;
         clockEl.classList.add('text-amber-400');
-        clockEl.classList.remove('text-rose-400');
+        clockEl.classList.remove('text-rose-400', 'text-sky-400');
       };
 
       updateClock();
@@ -2949,7 +3039,7 @@
         }, 30000);
       } else if (tabName === 'myticket') {
         renderAttendanceStampCard();
-        const todayKey = `temple_siamsee_${AppState.config?.todayDate || new Date().toISOString().slice(0, 10)}`;
+        const todayKey = `temple_siamsee_${AppState.config?.todayDate || getThailandDateISO()}`;
         const savedSiamsee = localStorage.getItem(todayKey);
         if (savedSiamsee) displaySiamseeFortune(JSON.parse(savedSiamsee));
       } else if (tabName === 'stage') {
@@ -3065,17 +3155,17 @@
       const banner = document.getElementById('staff-assist-banner');
 
       if (channel === 'Staff') {
-        staffBtn.classList.add('theme-btn-primary', 'shadow');
-        staffBtn.classList.remove('opacity-80');
-        selfBtn.classList.remove('theme-btn-primary', 'shadow');
-        selfBtn.classList.add('opacity-80');
-        banner.classList.remove('hidden');
+        staffBtn?.classList.add('theme-btn-primary', 'shadow');
+        staffBtn?.classList.remove('opacity-80');
+        selfBtn?.classList.remove('theme-btn-primary', 'shadow');
+        selfBtn?.classList.add('opacity-80');
+        banner?.classList.remove('hidden');
       } else {
-        selfBtn.classList.add('theme-btn-primary', 'shadow');
-        selfBtn.classList.remove('opacity-80');
-        staffBtn.classList.remove('theme-btn-primary', 'shadow');
-        staffBtn.classList.add('opacity-80');
-        banner.classList.add('hidden');
+        selfBtn?.classList.add('theme-btn-primary', 'shadow');
+        selfBtn?.classList.remove('opacity-80');
+        staffBtn?.classList.remove('theme-btn-primary', 'shadow');
+        staffBtn?.classList.add('opacity-80');
+        banner?.classList.add('hidden');
       }
       syncDailyQrLockUI();
     }
@@ -3085,24 +3175,24 @@
       const gpsIcon = document.getElementById('gps-icon');
 
       if (!navigator.geolocation) {
-        statusText.textContent = 'เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง GPS';
+        if (statusText) statusText.textContent = 'เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง GPS';
         return;
       }
 
-      statusText.textContent = 'กำลังอ่านพิกัดตำแหน่งของคุณ...';
+      if (statusText) statusText.textContent = 'กำลังอ่านพิกัดตำแหน่งของคุณ...';
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           AppState.userGPS.lat = pos.coords.latitude;
           AppState.userGPS.lng = pos.coords.longitude;
-          gpsIcon.className = 'fa-solid fa-location-dot text-lg text-emerald-400';
-          statusText.textContent = `อ่านพิกัดสำเร็จ (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
+          if (gpsIcon) gpsIcon.className = 'fa-solid fa-location-dot text-lg text-emerald-400';
+          if (statusText) statusText.textContent = `อ่านพิกัดสำเร็จ (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
           if (showAlert) {
             Swal.fire({ icon: 'success', title: 'อัปเดตพิกัดสำเร็จ', timer: 1200, showConfirmButton: false });
           }
         },
         () => {
-          gpsIcon.className = 'fa-solid fa-triangle-exclamation text-lg text-red-400';
-          statusText.textContent = 'ไม่สามารถเข้าถึง GPS ได้ กรุณาเปิด Location Service บนมือถือ';
+          if (gpsIcon) gpsIcon.className = 'fa-solid fa-triangle-exclamation text-lg text-red-400';
+          if (statusText) statusText.textContent = 'ไม่สามารถเข้าถึง GPS ได้ กรุณาเปิด Location Service บนมือถือ';
           if (showAlert) {
             Swal.fire('ไม่สามารถอ่านพิกัดได้', 'กรุณาเปิด GPS และกดอนุญาตให้เว็บเข้าถึงตำแหน่งของคุณ', 'warning');
           }
@@ -3164,7 +3254,7 @@
 
           if (AppState.regChannel === 'Self') {
             saveCitizenProfile({ fullName, phone, villageArea, ageGroup }, res.ticket.attendedDates);
-            document.getElementById('one-click-checkin-card').classList.add('hidden');
+            document.getElementById('one-click-checkin-card')?.classList.add('hidden');
           }
 
           renderDigitalTicket(res.ticket, res.alreadyRegistered, res.message);
@@ -3180,26 +3270,28 @@
     function populateDigitalTicketUI(ticket) {
       AppState.lastTicket = ticket;
 
-      document.getElementById('ticket-event-name').textContent = ticket.eventName || AppState.config?.eventName || 'งานวัดประจำปี';
-      document.getElementById('ticket-id-display').textContent = ticket.ticketId;
-      document.getElementById('ticket-fullname').textContent = ticket.fullName;
-      document.getElementById('ticket-phone').textContent = ticket.phoneMasked;
-      document.getElementById('ticket-village').textContent = ticket.villageArea;
-      document.getElementById('ticket-date').textContent = formatThaiDate(ticket.regDate);
-      document.getElementById('ticket-time').textContent = ticket.timestamp;
+      safeSetText('ticket-event-name', ticket.eventName || AppState.config?.eventName || 'งานวัดประจำปี');
+      safeSetText('ticket-id-display', ticket.ticketId);
+      safeSetText('ticket-fullname', ticket.fullName);
+      safeSetText('ticket-phone', ticket.phoneMasked);
+      safeSetText('ticket-village', ticket.villageArea);
+      safeSetText('ticket-date', formatThaiDate(ticket.regDate));
+      safeSetText('ticket-time', ticket.timestamp);
 
       const qrContainer = document.getElementById('ticket-qrcode-box');
-      qrContainer.innerHTML = '';
-      new QRCode(qrContainer, {
-        text: ticket.ticketId,
-        width: 150,
-        height: 150,
-        colorDark: '#450a0a',
-        colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.H
-      });
+      if (qrContainer) {
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+          text: ticket.ticketId,
+          width: 150,
+          height: 150,
+          colorDark: '#450a0a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      }
       document.getElementById('eticket-empty-state')?.classList.add('hidden');
-      document.getElementById('eticket-result-wrapper').classList.remove('hidden');
+      document.getElementById('eticket-result-wrapper')?.classList.remove('hidden');
     }
 
     function renderDigitalTicket(ticket, isDuplicate = false, customMsg = '') {
@@ -3216,7 +3308,7 @@
     }
 
     function resetForNewRegistration() {
-      document.getElementById('regForm').reset();
+      document.getElementById('regForm')?.reset();
       switchTab('register');
     }
 
@@ -3272,7 +3364,7 @@
           if (!res || !res.success || !res.tickets || res.tickets.length === 0) {
             container.innerHTML = `
               <div class="p-3.5 rounded-2xl border border-red-400/40 bg-red-500/10 text-xs sm:text-sm text-center">
-                ไม่พบประวัติการลงทะเบียนสำหรับ "${query}" กรุณาตรวจสอบเบอร์โทรศัพท์อีกครั้ง
+                ไม่พบประวัติการลงทะเบียนสำหรับ "${escapeHtml(query)}" กรุณาตรวจสอบเบอร์โทรศัพท์อีกครั้ง
               </div>`;
             return;
           }
@@ -3285,7 +3377,7 @@
           container.innerHTML = res.tickets.map((t, idx) => {
             const winBadge = (t.prizesWon && t.prizesWon.length > 0)
               ? `<div class="mt-2 p-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
-                   🎉 ยินดีด้วย! คุณถูกรางวัล: ${t.prizesWon.map(p => `${p.prizeName} (${p.claimStatus})`).join(', ')}
+                   🎉 ยินดีด้วย! คุณถูกรางวัล: ${escapeHtml(t.prizesWon.map(p => `${p.prizeName} (${p.claimStatus})`).join(', '))}
                  </div>`
               : '';
 
@@ -3294,10 +3386,10 @@
                    style="background-color: var(--bg-input); border-color: var(--border-card);">
                 <div>
                   <div class="font-extrabold text-sm sm:text-base" style="color: var(--text-muted);">
-                    ${t.ticketId} • ${t.fullName}
+                    ${escapeHtml(t.ticketId)} • ${escapeHtml(t.fullName)}
                   </div>
                   <div class="text-xs" style="color: var(--text-subtle);">
-                    วันที่ร่วมงาน: ${formatThaiDate(t.regDate)} | พื้นที่: ${t.villageArea}
+                    วันที่ร่วมงาน: ${formatThaiDate(t.regDate)} | พื้นที่: ${escapeHtml(t.villageArea)}
                   </div>
                   ${winBadge}
                 </div>
@@ -3311,7 +3403,7 @@
           window._lastSearchedTickets = res.tickets;
         })
         .withFailureHandler((err) => {
-          container.innerHTML = `<div class="text-xs text-red-400">${err.message}</div>`;
+          container.innerHTML = `<div class="text-xs text-red-400">${escapeHtml(err.message)}</div>`;
         })
         .lookupTicketByPhoneOrId(query);
     }
@@ -3344,7 +3436,7 @@
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
             if (!silent) {
-              listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'ไม่สามารถโหลดข้อมูลได้'}</div>`;
+              listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(res?.message || 'ไม่สามารถโหลดข้อมูลได้')}</div>`;
             }
             return;
           }
@@ -3355,7 +3447,7 @@
         })
         .withFailureHandler((err) => {
           if (!silent) {
-            listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+            listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(err.message)}</div>`;
           }
         })
         .getPublicWinners('ALL');
@@ -3580,7 +3672,7 @@
       prizeSelect.innerHTML = '<option value="">-- กำลังโหลดรายการของรางวัล... --</option>';
 
       if (AppState.config?.eventName) {
-        document.getElementById('stage-event-subtitle').textContent = AppState.config.eventName;
+        safeSetText('stage-event-subtitle', AppState.config.eventName);
       }
 
       google.script.run
@@ -3604,7 +3696,7 @@
             if (compactPrizeSelect) compactPrizeSelect.innerHTML = emptyOpt;
           } else {
             const optsHtml = AppState.stageData.prizes.map(p =>
-              `<option value="${p.prizeId}" style="color:#1c1917;">[${p.category}] ${p.prizeName} (เหลือ ${p.remainingQty})</option>`
+              `<option value="${escapeHtml(p.prizeId)}" style="color:#1c1917;">[${escapeHtml(p.category)}] ${escapeHtml(p.prizeName)} (เหลือ ${p.remainingQty})</option>`
             ).join('');
             prizeSelect.innerHTML = optsHtml;
             if (compactPrizeSelect) compactPrizeSelect.innerHTML = optsHtml;
@@ -3630,9 +3722,9 @@
             if (compactPoolSelect) compactPoolSelect.value = prevPool;
           }
 
-          document.getElementById('stage-repeat-rule-badge').innerHTML = AppState.stageData.preventRepeatWinner
+          safeSetHtml('stage-repeat-rule-badge', AppState.stageData.preventRepeatWinner
             ? '<i class="fa-solid fa-shield-check text-emerald-400"></i> <span>กติกา: ตัดรายชื่อผู้ที่ได้รางวัลแล้วและผู้สละสิทธิ์ออกอัตโนมัติ</span>'
-            : '<i class="fa-solid fa-repeat text-amber-400"></i> <span>กติกา: ผู้เคยได้รางวัลแล้วสามารถลุ้นซ้ำได้</span>';
+            : '<i class="fa-solid fa-repeat text-amber-400"></i> <span>กติกา: ผู้เคยได้รางวัลแล้วสามารถลุ้นซ้ำได้</span>');
 
           onStagePrizeChange();
           updateStagePoolDisplay();
@@ -3647,11 +3739,10 @@
       if (compactPrizeSelect) compactPrizeSelect.value = prizeId;
 
       const prizeObj = (AppState.stageData.prizes || []).find(p => p.prizeId === prizeId);
-      const titleEl = document.getElementById('stage-current-prize-title');
       if (prizeObj) {
-        titleEl.textContent = `รางวัล: ${prizeObj.prizeName} (เหลือ ${prizeObj.remainingQty} ชิ้น)`;
+        safeSetText('stage-current-prize-title', `รางวัล: ${prizeObj.prizeName} (เหลือ ${prizeObj.remainingQty} ชิ้น)`);
       } else {
-        titleEl.textContent = 'กรุณาเลือกรายการของรางวัล';
+        safeSetText('stage-current-prize-title', 'กรุณาเลือกรายการของรางวัล');
       }
     }
 
@@ -3678,7 +3769,7 @@
       if (compactPoolSelect) compactPoolSelect.value = poolVal;
 
       const pool = getActiveCandidatePool();
-      document.getElementById('stage-eligible-counter').textContent = `ผู้มีสิทธิ์ลุ้นรอบนี้: ${pool.length} คน`;
+      safeSetText('stage-eligible-counter', `ผู้มีสิทธิ์ลุ้นรอบนี้: ${pool.length} คน`);
     }
 
     function startStageSpin() {
@@ -3689,7 +3780,6 @@
         return;
       }
 
-      // ตรวจสอบจำนวนของรางวัลคงเหลือก่อนเริ่มหมุนวงล้อ
       const selectedPrize = (AppState.stageData.prizes || []).find(p => p.prizeId === prizeId);
       if (!selectedPrize || Number(selectedPrize.remainingQty) <= 0) {
         Swal.fire('ของรางวัลรายการนี้หมดสต็อกแล้ว', 'กรุณาเลือกของรางวัลรายการถัดไปก่อนเริ่มสุ่มใหม่', 'warning');
@@ -3707,11 +3797,11 @@
       AppState.stageStopRequested = false;
 
       const slotBox = document.getElementById('stage-slot-box');
-      slotBox.classList.remove('winner-highlight-box');
-      document.getElementById('stage-status-label').textContent = '🎰 กำลังสุ่มรายชื่อผู้โชคดี...';
-      document.getElementById('btn-stage-spin').classList.add('hidden');
-      document.getElementById('btn-stage-stop').classList.remove('hidden');
-      document.getElementById('stage-post-win-actions').classList.add('hidden');
+      slotBox?.classList.remove('winner-highlight-box');
+      safeSetText('stage-status-label', '🎰 กำลังสุ่มรายชื่อผู้โชคดี...');
+      document.getElementById('btn-stage-spin')?.classList.add('hidden');
+      document.getElementById('btn-stage-stop')?.classList.remove('hidden');
+      document.getElementById('stage-post-win-actions')?.classList.add('hidden');
 
       let currentDelay = 55;
       let spinSteps = 0;
@@ -3721,13 +3811,13 @@
         const randomIdx = Math.floor(Math.random() * candidates.length);
         const person = candidates[randomIdx];
 
-        document.getElementById('slot-ticket-id').textContent = person.ticketId;
-        document.getElementById('slot-fullname').textContent = person.fullName;
-        document.getElementById('slot-subinfo').innerHTML = `
-          <span><i class="fa-solid fa-phone mr-1.5 text-amber-400"></i>${person.phoneMasked}</span>
+        safeSetText('slot-ticket-id', person.ticketId);
+        safeSetText('slot-fullname', person.fullName);
+        safeSetHtml('slot-subinfo', `
+          <span><i class="fa-solid fa-phone mr-1.5 text-amber-400"></i>${escapeHtml(person.phoneMasked)}</span>
           <span class="opacity-50">•</span>
-          <span><i class="fa-solid fa-location-dot mr-1.5 text-amber-400"></i>${person.villageArea}</span>
-        `;
+          <span><i class="fa-solid fa-location-dot mr-1.5 text-amber-400"></i>${escapeHtml(person.villageArea)}</span>
+        `);
 
         playDrumTickSound(currentDelay < 90 ? 1.2 : 0.85);
         spinSteps++;
@@ -3785,7 +3875,7 @@
     }
 
     function finalizeStageWinner(prizeId, selectedCandidate) {
-      document.getElementById('stage-status-label').textContent = '⏳ กำลังบันทึกผลรางวัลเข้าระบบ...';
+      safeSetText('stage-status-label', '⏳ กำลังบันทึกผลรางวัลเข้าระบบ...');
 
       google.script.run
         .withSuccessHandler((res) => {
@@ -3796,8 +3886,8 @@
           stopBtn.innerHTML = '<i class="fa-solid fa-hand"></i> <span>หยุดสุ่มทันที!</span>';
 
           if (!res || !res.success) {
-            document.getElementById('btn-stage-spin').classList.remove('hidden');
-            document.getElementById('stage-status-label').textContent = 'เกิดข้อผิดพลาดในการบันทึกผล';
+            document.getElementById('btn-stage-spin')?.classList.remove('hidden');
+            safeSetText('stage-status-label', 'เกิดข้อผิดพลาดในการบันทึกผล');
             Swal.fire('ไม่สามารถบันทึกผลรางวัลได้', res?.message || 'กรุณาลองใหม่อีกครั้ง', 'error');
             return;
           }
@@ -3816,17 +3906,17 @@
           updateStagePoolDisplay();
 
           const slotBox = document.getElementById('stage-slot-box');
-          slotBox.classList.add('winner-highlight-box');
-          document.getElementById('stage-status-label').innerHTML = '🎉 ขอแสดงความยินดีกับผู้โชคดี! 🎉';
-          document.getElementById('slot-ticket-id').textContent = winner.ticketId;
-          document.getElementById('slot-fullname').textContent = winner.fullName;
-          document.getElementById('slot-subinfo').innerHTML = `
-            <span><i class="fa-solid fa-phone mr-1.5 text-amber-400"></i>${winner.phoneMasked}</span>
+          slotBox?.classList.add('winner-highlight-box');
+          safeSetHtml('stage-status-label', '🎉 ขอแสดงความยินดีกับผู้โชคดี! 🎉');
+          safeSetText('slot-ticket-id', winner.ticketId);
+          safeSetText('slot-fullname', winner.fullName);
+          safeSetHtml('slot-subinfo', `
+            <span><i class="fa-solid fa-phone mr-1.5 text-amber-400"></i>${escapeHtml(winner.phoneMasked)}</span>
             <span class="opacity-50">•</span>
-            <span class="text-amber-300 font-extrabold"><i class="fa-solid fa-gift mr-1.5"></i>รับรางวัล: ${winner.prizeName}</span>
-          `;
+            <span class="text-amber-300 font-extrabold"><i class="fa-solid fa-gift mr-1.5"></i>รับรางวัล: ${escapeHtml(winner.prizeName)}</span>
+          `);
 
-          document.getElementById('stage-post-win-actions').classList.remove('hidden');
+          document.getElementById('stage-post-win-actions')?.classList.remove('hidden');
 
           playFanfareSound();
           if (typeof confetti === 'function') {
@@ -3844,8 +3934,8 @@
         })
         .withFailureHandler((err) => {
           AppState.stageSpinning = false;
-          document.getElementById('btn-stage-stop').classList.add('hidden');
-          document.getElementById('btn-stage-spin').classList.remove('hidden');
+          document.getElementById('btn-stage-stop')?.classList.add('hidden');
+          document.getElementById('btn-stage-spin')?.classList.remove('hidden');
           Swal.fire('เกิดข้อผิดพลาด', err.message, 'error');
         })
         .confirmDrawWinner({ prizeId: prizeId, ticketId: selectedCandidate.ticketId });
@@ -3853,17 +3943,17 @@
 
     function resetStageForNextDraw() {
       const slotBox = document.getElementById('stage-slot-box');
-      slotBox.classList.remove('winner-highlight-box');
-      document.getElementById('stage-status-label').textContent = 'พร้อมทำการสุ่มรายชื่อถัดไป';
-      document.getElementById('slot-ticket-id').textContent = 'TKT-00-0000';
-      document.getElementById('slot-fullname').textContent = 'กดปุ่มเริ่มสุ่มรางวัล';
-      document.getElementById('slot-subinfo').innerHTML = `
+      slotBox?.classList.remove('winner-highlight-box');
+      safeSetText('stage-status-label', 'พร้อมทำการสุ่มรายชื่อถัดไป');
+      safeSetText('slot-ticket-id', 'TKT-00-0000');
+      safeSetText('slot-fullname', 'กดปุ่มเริ่มสุ่มรางวัล');
+      safeSetHtml('slot-subinfo', `
         <span><i class="fa-solid fa-phone mr-1.5 text-amber-400"></i>08X-XXX-XXXX</span>
         <span class="opacity-50">•</span>
         <span><i class="fa-solid fa-location-dot mr-1.5 text-amber-400"></i>รอการสุ่มรายชื่อ</span>
-      `;
-      document.getElementById('stage-post-win-actions').classList.add('hidden');
-      document.getElementById('btn-stage-spin').classList.remove('hidden');
+      `);
+      document.getElementById('stage-post-win-actions')?.classList.add('hidden');
+      document.getElementById('btn-stage-spin')?.classList.remove('hidden');
     }
 
     function handleForfeitAndRedraw() {
@@ -3872,7 +3962,7 @@
 
       Swal.fire({
         title: 'ยืนยันการสละสิทธิ์ (Re-draw)?',
-        html: `<p class="text-sm mb-2">บันทึกสละสิทธิ์สำหรับ <b>${target.fullName}</b> (${target.ticketId})<br>ระบบจะคืนรางวัล <b>${target.prizeName}</b> กลับเข้าคลังทันที</p>`,
+        html: `<p class="text-sm mb-2">บันทึกสละสิทธิ์สำหรับ <b>${escapeHtml(target.fullName)}</b> (${escapeHtml(target.ticketId)})<br>ระบบจะคืนรางวัล <b>${escapeHtml(target.prizeName)}</b> กลับเข้าคลังทันที</p>`,
         input: 'text',
         inputValue: 'เรียกชื่อครบ 3 ครั้งไม่อยู่ในบริเวณงาน',
         icon: 'warning',
@@ -3928,8 +4018,8 @@
         <div class="p-3 rounded-2xl border flex items-center justify-between gap-2 ${w.forfeited ? 'opacity-50 line-through' : ''}"
              style="background-color: var(--bg-input); border-color: var(--border-card);">
           <div>
-            <div class="font-bold text-sm">${w.fullName} <span class="font-mono text-xs opacity-75">(${w.ticketId})</span></div>
-            <div class="text-xs" style="color: var(--text-muted);">${w.prizeName}</div>
+            <div class="font-bold text-sm">${escapeHtml(w.fullName)} <span class="font-mono text-xs opacity-75">(${escapeHtml(w.ticketId)})</span></div>
+            <div class="text-xs" style="color: var(--text-muted);">${escapeHtml(w.prizeName)}</div>
           </div>
           <span class="px-2 py-0.5 rounded-md text-[0.7rem] font-bold ${w.forfeited ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}">
             ${w.forfeited ? 'สละสิทธิ์' : 'ยืนยันผล'}
@@ -3945,25 +4035,24 @@
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
-            tableBox.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดสถิติไม่สำเร็จ'}</div>`;
+            tableBox.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(res?.message || 'โหลดสถิติไม่สำเร็จ')}</div>`;
             return;
           }
 
           AppState.dashboardCache = res;
           const kpi = res.kpi || {};
-          document.getElementById('kpi-today-reg').textContent = Number(kpi.todayReg || 0).toLocaleString();
-          document.getElementById('kpi-total-reg').textContent = Number(kpi.totalReg || 0).toLocaleString();
-          document.getElementById('kpi-claimed-count').textContent = Number(kpi.claimedCount || 0).toLocaleString();
-          document.getElementById('kpi-prize-stock-sub').textContent =
-            `คลังคงเหลือ ${Number(kpi.remainingPrizes || 0).toLocaleString()} / ${Number(kpi.totalPrizes || 0).toLocaleString()} ชิ้น`;
-          document.getElementById('kpi-pending-claim').textContent = Number(kpi.pendingClaimCount || 0).toLocaleString();
+          safeSetText('kpi-today-reg', Number(kpi.todayReg || 0).toLocaleString());
+          safeSetText('kpi-total-reg', Number(kpi.totalReg || 0).toLocaleString());
+          safeSetText('kpi-claimed-count', Number(kpi.claimedCount || 0).toLocaleString());
+          safeSetText('kpi-prize-stock-sub', `คลังคงเหลือ ${Number(kpi.remainingPrizes || 0).toLocaleString()} / ${Number(kpi.totalPrizes || 0).toLocaleString()} ชิ้น`);
+          safeSetText('kpi-pending-claim', Number(kpi.pendingClaimCount || 0).toLocaleString());
 
           renderDashboardCharts(res.charts || {});
           populateDashboardFilterOptions(res.winners || []);
           applyDashboardFilters();
         })
         .withFailureHandler((err) => {
-          tableBox.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+          tableBox.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(err.message)}</div>`;
         })
         .getDashboardAnalytics();
     }
@@ -4103,7 +4192,7 @@
                style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color};"></span>
-              <span class="font-semibold truncate">${label}</span>
+              <span class="font-semibold truncate">${escapeHtml(label)}</span>
             </div>
             <div class="shrink-0 font-bold">
               <span>${count.toLocaleString()} คน</span>
@@ -4119,15 +4208,14 @@
       const prizeSelect = document.getElementById('dashFilterPrize');
       const uniqueDates = [...new Set(winners.map(w => w.drawDate).filter(Boolean))].sort().reverse();
       dateSelect.innerHTML = '<option value="ALL">ทุกวันที่จัดงาน</option>' +
-        uniqueDates.map(d => `<option value="${d}" style="color:#1c1917;">${formatThaiDate(d)}</option>`).join('');
+        uniqueDates.map(d => `<option value="${escapeHtml(d)}" style="color:#1c1917;">${formatThaiDate(d)}</option>`).join('');
       const uniquePrizes = [...new Set(winners.map(w => w.prizeName).filter(Boolean))];
       prizeSelect.innerHTML = '<option value="ALL">ของรางวัลทั้งหมด</option>' +
-        uniquePrizes.map(p => `<option value="${p}" style="color:#1c1917;">${p}</option>`).join('');
+        uniquePrizes.map(p => `<option value="${escapeHtml(p)}" style="color:#1c1917;">${escapeHtml(p)}</option>`).join('');
     }
 
     function applyDashboardFilters() {
       const container = document.getElementById('dash-winners-table-container');
-      const countEl = document.getElementById('dash-filtered-count');
       if (!AppState.dashboardCache) return;
 
       const fDate = document.getElementById('dashFilterDate').value;
@@ -4139,7 +4227,7 @@
       if (fPrize !== 'ALL') list = list.filter(w => w.prizeName === fPrize);
       if (fStatus !== 'ALL') list = list.filter(w => w.claimStatus === fStatus);
 
-      countEl.textContent = `แสดง ${list.length} รายการ`;
+      safeSetText('dash-filtered-count', `แสดง ${list.length} รายการ`);
       if (list.length === 0) {
         container.innerHTML = '<div class="col-span-full text-center py-8 rounded-2xl border text-xs sm:text-sm" style="background-color: var(--bg-input); border-color: var(--border-card);">ไม่พบรายการตามเงื่อนไขที่เลือก</div>';
         return;
@@ -4151,19 +4239,19 @@
         else if (w.claimStatus === 'สละสิทธิ์') badgeClass = 'bg-red-500/20 text-red-400 border-red-500/30';
 
         const photoBtn = w.claimPhotoUrl
-          ? `<a href="${w.claimPhotoUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold hover:opacity-85 shrink-0"><i class="fa-solid fa-image mr-1"></i>ดูรูปหลักฐาน</a>`
+          ? `<a href="${escapeHtml(w.claimPhotoUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold hover:opacity-85 shrink-0"><i class="fa-solid fa-image mr-1"></i>ดูรูปหลักฐาน</a>`
           : '';
 
         return `
           <div class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2.5" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="space-y-0.5 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-extrabold text-sm sm:text-base">${w.fullName}</span>
-                <span class="text-xs font-mono font-bold" style="color: var(--text-muted);">(${w.ticketId})</span>
-                <span class="px-2 py-0.5 rounded-full text-[0.68rem] font-bold border ${badgeClass}">${w.claimStatus}</span>
+                <span class="font-extrabold text-sm sm:text-base">${escapeHtml(w.fullName)}</span>
+                <span class="text-xs font-mono font-bold" style="color: var(--text-muted);">(${escapeHtml(w.ticketId)})</span>
+                <span class="px-2 py-0.5 rounded-full text-[0.68rem] font-bold border ${badgeClass}">${escapeHtml(w.claimStatus)}</span>
               </div>
               <div class="text-xs" style="color: var(--text-subtle);">
-                รางวัล: <b style="color: var(--text-main);">${w.prizeName}</b> • โทร: ${w.phoneMasked} • วันที่สุ่ม: ${formatThaiDate(w.drawDate)}
+                รางวัล: <b style="color: var(--text-main);">${escapeHtml(w.prizeName)}</b> • โทร: ${escapeHtml(w.phoneMasked)} • วันที่สุ่ม: ${formatThaiDate(w.drawDate)}
               </div>
             </div>
             <div class="flex items-center gap-2">${photoBtn}</div>
@@ -4273,13 +4361,13 @@
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success || !res.tickets || res.tickets.length === 0) {
-            resultBox.innerHTML = `<div class="p-5 rounded-2xl border border-red-500/40 bg-red-500/10 text-center text-red-300 font-bold">ไม่พบข้อมูลคูปอง "${query}"</div>`;
+            resultBox.innerHTML = `<div class="p-5 rounded-2xl border border-red-500/40 bg-red-500/10 text-center text-red-300 font-bold">ไม่พบข้อมูลคูปอง "${escapeHtml(query)}"</div>`;
             return;
           }
           renderClaimVerificationCards(res.tickets);
         })
         .withFailureHandler((err) => {
-          resultBox.innerHTML = `<div class="text-center py-4 text-red-400 text-sm">${err.message}</div>`;
+          resultBox.innerHTML = `<div class="text-center py-4 text-red-400 text-sm">${escapeHtml(err.message)}</div>`;
         })
         .lookupTicketByPhoneOrId(query);
     }
@@ -4299,7 +4387,7 @@
                 <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between gap-3">
                   <div>
                     <div class="text-xs text-emerald-300 font-bold">รางวัลที่ได้รับ (${formatThaiDate(p.drawDate)})</div>
-                    <div class="text-base sm:text-lg font-extrabold text-white">${p.prizeName}</div>
+                    <div class="text-base sm:text-lg font-extrabold text-white">${escapeHtml(p.prizeName)}</div>
                   </div>
                   <span class="px-3 py-1.5 rounded-xl bg-emerald-500 text-emerald-950 font-extrabold text-xs shrink-0"><i class="fa-solid fa-check-double mr-1"></i>รับมอบรางวัลแล้ว</span>
                 </div>
@@ -4311,32 +4399,32 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style="border-color: var(--border-card);">
                   <div>
                     <span class="text-xs font-bold uppercase text-amber-400">🎉 ยืนยันสิทธิ์ผู้โชคดี</span>
-                    <h4 class="text-lg sm:text-xl font-black">${p.prizeName}</h4>
+                    <h4 class="text-lg sm:text-xl font-black">${escapeHtml(p.prizeName)}</h4>
                   </div>
                   <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-xs font-bold">สถานะ: รอรับรางวัล</span>
                 </div>
 
                 <div class="space-y-2">
                   <label class="block text-xs sm:text-sm font-bold"><i class="fa-solid fa-camera mr-1 text-amber-400"></i> ถ่ายภาพหลักฐานผู้รับรางวัลคู่กับของรางวัล</label>
-                  <input type="file" id="claimPhotoInput_${p.winId}" accept="image/*" capture="environment" onchange="handleClaimPhotoSelected(event, '${p.winId}')" class="hidden" />
-                  <button type="button" onclick="document.getElementById('claimPhotoInput_${p.winId}').click()"
+                  <input type="file" id="claimPhotoInput_${escapeHtml(p.winId)}" accept="image/*" capture="environment" onchange="handleClaimPhotoSelected(event, '${escapeHtml(p.winId)}')" class="hidden" />
+                  <button type="button" onclick="document.getElementById('claimPhotoInput_${escapeHtml(p.winId)}').click()"
                           class="w-full py-3 px-4 rounded-2xl border-2 border-dashed font-bold text-sm flex items-center justify-center gap-2 hover:opacity-85 transition"
                           style="border-color: var(--accent-primary); color: var(--text-muted);">
                     <i class="fa-solid fa-camera-retro text-lg"></i> <span>แตะเพื่อเปิดกล้องถ่ายรูป / เลือกรูปภาพ</span>
                   </button>
 
-                  <div id="claimPhotoPreviewBox_${p.winId}" class="hidden relative max-w-xs mx-auto pt-2">
-                    <img id="claimPhotoPreviewImg_${p.winId}" src="" alt="หลักฐาน" class="w-full rounded-2xl border-2 border-emerald-400 shadow-lg" />
-                    <button type="button" onclick="clearClaimPhoto('${p.winId}')" class="mt-2 w-full py-1.5 rounded-xl bg-red-500/20 text-red-300 text-xs font-bold">ลบรูปและถ่ายใหม่</button>
+                  <div id="claimPhotoPreviewBox_${escapeHtml(p.winId)}" class="hidden relative max-w-xs mx-auto pt-2">
+                    <img id="claimPhotoPreviewImg_${escapeHtml(p.winId)}" src="" alt="หลักฐาน" class="w-full rounded-2xl border-2 border-emerald-400 shadow-lg" />
+                    <button type="button" onclick="clearClaimPhoto('${escapeHtml(p.winId)}')" class="mt-2 w-full py-1.5 rounded-xl bg-red-500/20 text-red-300 text-xs font-bold">ลบรูปและถ่ายใหม่</button>
                   </div>
                 </div>
 
                 <div>
                   <label class="block text-xs font-bold mb-1" style="color: var(--text-subtle);">หมายเหตุเจ้าหน้าที่จ่ายรางวัล</label>
-                  <input type="text" id="claimStaffNote_${p.winId}" value="ตรวจสอบคูปองและมอบรางวัลเรียบร้อย" class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+                  <input type="text" id="claimStaffNote_${escapeHtml(p.winId)}" value="ตรวจสอบคูปองและมอบรางวัลเรียบร้อย" class="theme-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
                 </div>
 
-                <button type="button" onclick="submitPrizeClaim('${p.winId}', '${t.ticketId}')"
+                <button type="button" onclick="submitPrizeClaim('${escapeHtml(p.winId)}', '${escapeHtml(t.ticketId)}')"
                         class="theme-btn-primary btn-shimmer-glow w-full py-3.5 px-5 rounded-2xl text-base font-extrabold shadow-lg flex items-center justify-center gap-2">
                   <i class="fa-solid fa-circle-check text-lg"></i> <span>ยืนยันการรับมอบรางวัล</span>
                 </button>
@@ -4348,9 +4436,9 @@
         return `
           <div class="p-4 sm:p-5 rounded-3xl border space-y-4" style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div>
-              <div class="text-xs font-mono font-bold" style="color: var(--text-muted);">รหัสสิทธิ์: ${t.ticketId}</div>
-              <div class="text-lg sm:text-xl font-extrabold">${t.fullName}</div>
-              <div class="text-xs mt-0.5" style="color: var(--text-subtle);">โทร: ${t.phoneMasked} • พื้นที่: ${t.villageArea} • วันที่ลงทะเบียน: ${formatThaiDate(t.regDate)}</div>
+              <div class="text-xs font-mono font-bold" style="color: var(--text-muted);">รหัสสิทธิ์: ${escapeHtml(t.ticketId)}</div>
+              <div class="text-lg sm:text-xl font-extrabold">${escapeHtml(t.fullName)}</div>
+              <div class="text-xs mt-0.5" style="color: var(--text-subtle);">โทร: ${escapeHtml(t.phoneMasked)} • พื้นที่: ${escapeHtml(t.villageArea)} • วันที่ลงทะเบียน: ${formatThaiDate(t.regDate)}</div>
             </div>
             ${prizeSectionHtml}
           </div>
@@ -4444,7 +4532,7 @@
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
-            prizesListEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดข้อมูลไม่สำเร็จ'}</div>`;
+            prizesListEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(res?.message || 'โหลดข้อมูลไม่สำเร็จ')}</div>`;
             return;
           }
 
@@ -4467,12 +4555,11 @@
           if (urlInput && !urlInput.value) {
             urlInput.value = DEFAULT_WEB_APP_URL;
           }
-          document.getElementById('poster-event-name').textContent =
-            res.settings.EVENT_NAME || AppState.config?.eventName || 'งานวัดประจำปี';
+          safeSetText('poster-event-name', res.settings.EVENT_NAME || AppState.config?.eventName || 'งานวัดประจำปี');
           generateEventPosterQr();
         })
         .withFailureHandler((err) => {
-          prizesListEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+          prizesListEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(err.message)}</div>`;
         })
         .getAdminFullData();
     }
@@ -4527,26 +4614,25 @@
       google.script.run
         .withSuccessHandler((res) => {
           if (!res || !res.success) {
-            listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${res?.message || 'โหลดข้อมูลไม่สำเร็จ'}</div>`;
+            listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(res?.message || 'โหลดข้อมูลไม่สำเร็จ')}</div>`;
             return;
           }
           AppState.adminCache.registrations = res.registrations || [];
           const uniqueDates = [...new Set(AppState.adminCache.registrations.map(r => r.regDate).filter(Boolean))].sort().reverse();
           const dateSelect = document.getElementById('adminRegDateFilter');
           dateSelect.innerHTML = '<option value="ALL">ทุกวันที่ลงทะเบียน</option>' +
-            uniqueDates.map(d => `<option value="${d}" style="color:#1c1917;">${formatThaiDate(d)}</option>`).join('');
+            uniqueDates.map(d => `<option value="${escapeHtml(d)}" style="color:#1c1917;">${formatThaiDate(d)}</option>`).join('');
 
           renderAdminRegistrationsTable();
         })
         .withFailureHandler((err) => {
-          listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${err.message}</div>`;
+          listEl.innerHTML = `<div class="col-span-full text-center py-6 text-red-400 text-sm">${escapeHtml(err.message)}</div>`;
         })
         .getAdminRegistrations();
     }
 
     function renderAdminRegistrationsTable() {
       const listEl = document.getElementById('admin-registrations-list');
-      const summaryEl = document.getElementById('admin-reg-summary-text');
       const keyword = (document.getElementById('adminRegSearchInput')?.value || '').trim().toLowerCase();
       const dateFilter = document.getElementById('adminRegDateFilter')?.value || 'ALL';
 
@@ -4563,7 +4649,7 @@
         );
       }
 
-      summaryEl.textContent = `แสดง ${list.length.toLocaleString()} รายการ (จากทั้งหมด ${(AppState.adminCache.registrations || []).length.toLocaleString()} รายการ)`;
+      safeSetText('admin-reg-summary-text', `แสดง ${list.length.toLocaleString()} รายการ (จากทั้งหมด ${(AppState.adminCache.registrations || []).length.toLocaleString()} รายการ)`);
 
       if (list.length === 0) {
         listEl.innerHTML = '<div class="col-span-full text-center py-8 rounded-2xl border text-xs sm:text-sm opacity-75" style="background-color: var(--bg-input); border-color: var(--border-card);">ไม่พบรายชื่อผู้ลงทะเบียน</div>';
@@ -4690,7 +4776,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `รายชื่อผู้ลงทะเบียนงานวัดทั้งหมด_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `รายชื่อผู้ลงทะเบียนงานวัดทั้งหมด_${getThailandDateISO()}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -4756,7 +4842,7 @@
 
       let html = '<option value="GENERAL" style="color:#1c1917;">ป้าย QR ทั่วไป (ใช้ได้ทุกวัน หากไม่ได้เปิดล็อกรายวัน)</option>';
       tokens.forEach(t => {
-        html += `<option value="${t.date}|${t.code}|${t.nightIndex}" style="color:#1c1917;">คืนที่ ${t.nightIndex} (${formatThaiDate(t.date)}) — รหัสลับ: ${t.code}</option>`;
+        html += `<option value="${escapeHtml(t.date)}|${escapeHtml(t.code)}|${t.nightIndex}" style="color:#1c1917;">คืนที่ ${t.nightIndex} (${formatThaiDate(t.date)}) — รหัสลับ: ${escapeHtml(t.code)}</option>`;
       });
       selectEl.innerHTML = html;
     }
@@ -4780,12 +4866,12 @@
                style="background-color: var(--bg-input); border-color: var(--border-card);">
             <div class="space-y-1 flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${p.prizeId}</span>
-                <span class="font-extrabold text-sm sm:text-base">${p.prizeName}</span>
+                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${escapeHtml(p.prizeId)}</span>
+                <span class="font-extrabold text-sm sm:text-base">${escapeHtml(p.prizeName)}</span>
                 ${statusBadge}
               </div>
               <div class="text-xs" style="color: var(--text-subtle);">
-                ประเภท: <b>${p.category}</b> • วันที่แจก: <b>${formatThaiDate(p.drawDate)}</b> • คงเหลือ: <b style="color: var(--text-muted);">${p.remainingQty} / ${p.totalQty} ชิ้น</b>
+                ประเภท: <b>${escapeHtml(p.category)}</b> • วันที่แจก: <b>${formatThaiDate(p.drawDate)}</b> • คงเหลือ: <b style="color: var(--text-muted);">${p.remainingQty} / ${p.totalQty} ชิ้น</b>
               </div>
               <div class="w-full max-w-xs h-1.5 rounded-full bg-black/30 overflow-hidden mt-1">
                 <div class="h-full bg-amber-400 rounded-full" style="width: ${pct}%;"></div>
@@ -4793,9 +4879,9 @@
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="openPrizeFormModal('${p.prizeId}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-85" style="border-color: var(--border-card);"><i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไข</button>
-              <button type="button" onclick="handleToggleOrDeletePrize('${p.prizeId}', 'TOGGLE')" class="px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-85" style="border-color: var(--border-card);"><i class="fa-solid fa-power-off mr-1"></i>${p.active ? 'ปิด' : 'เปิด'}</button>
-              <button type="button" onclick="handleToggleOrDeletePrize('${p.prizeId}', 'DELETE')" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30 hover:opacity-85"><i class="fa-solid fa-trash-can"></i></button>
+              <button type="button" onclick="openPrizeFormModal('${escapeHtml(p.prizeId)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-85" style="border-color: var(--border-card);"><i class="fa-solid fa-pen-to-square mr-1"></i>แก้ไข</button>
+              <button type="button" onclick="handleToggleOrDeletePrize('${escapeHtml(p.prizeId)}', 'TOGGLE')" class="px-3 py-1.5 rounded-xl text-xs font-bold border hover:opacity-85" style="border-color: var(--border-card);"><i class="fa-solid fa-power-off mr-1"></i>${p.active ? 'ปิด' : 'เปิด'}</button>
+              <button type="button" onclick="handleToggleOrDeletePrize('${escapeHtml(p.prizeId)}', 'DELETE')" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30 hover:opacity-85"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </div>
         `;
@@ -4804,13 +4890,12 @@
 
     function openPrizeFormModal(prizeId) {
       const box = document.getElementById('admin-prize-form-box');
-      const title = document.getElementById('prize-form-title');
       box.classList.remove('hidden');
 
       if (prizeId) {
         const p = (AppState.adminCache.prizes || []).find(item => item.prizeId === prizeId);
         if (!p) return;
-        title.textContent = `แก้ไขของรางวัล (${p.prizeId})`;
+        safeSetText('prize-form-title', `แก้ไขของรางวัล (${p.prizeId})`);
         document.getElementById('editPrizeId').value = p.prizeId;
         document.getElementById('editPrizeName').value = p.prizeName;
         document.getElementById('editPrizeCategory').value = p.category;
@@ -4818,11 +4903,11 @@
         document.getElementById('editPrizeTotalQty').value = p.totalQty;
         document.getElementById('editPrizeRemQty').value = p.remainingQty;
       } else {
-        title.textContent = 'เพิ่มของรางวัลใหม่';
+        safeSetText('prize-form-title', 'เพิ่มของรางวัลใหม่');
         document.getElementById('editPrizeId').value = '';
         document.getElementById('editPrizeName').value = '';
         document.getElementById('editPrizeCategory').value = 'รายวัน';
-        document.getElementById('editPrizeDate').value = AppState.config?.todayDate || new Date().toISOString().slice(0, 10);
+        document.getElementById('editPrizeDate').value = AppState.config?.todayDate || getThailandDateISO();
         document.getElementById('editPrizeTotalQty').value = 5;
         document.getElementById('editPrizeRemQty').value = 5;
       }
@@ -5007,7 +5092,7 @@
           const uniqueDates = [...new Set(winners.map(w => w.drawDate).filter(Boolean))].sort().reverse();
           const dateSelect = document.getElementById('reportFilterDate');
           dateSelect.innerHTML = '<option value="ALL">รวมทุกวันที่จัดงาน</option>' +
-            uniqueDates.map(d => `<option value="${d}">${formatThaiDate(d)}</option>`).join('');
+            uniqueDates.map(d => `<option value="${escapeHtml(d)}">${formatThaiDate(d)}</option>`).join('');
           renderA4AuditReport();
         })
         .getDashboardAnalytics();
@@ -5025,11 +5110,9 @@
       filtered.reverse();
 
       const eventName = AppState.adminCache.settings?.EVENT_NAME || AppState.config?.eventName || 'งานวัดประจำปี';
-      document.getElementById('a4-event-title').textContent = eventName;
-      document.getElementById('a4-report-period').textContent =
-        `ประจำวันที่: ${fDate === 'ALL' ? 'รวมทุกวันจัดงาน' : formatThaiDate(fDate)}`;
-      document.getElementById('a4-report-printed-at').textContent =
-        `วันที่พิมพ์เอกสาร: ${new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+      safeSetText('a4-event-title', eventName);
+      safeSetText('a4-report-period', `ประจำวันที่: ${fDate === 'ALL' ? 'รวมทุกวันจัดงาน' : formatThaiDate(fDate)}`);
+      safeSetText('a4-report-printed-at', `วันที่พิมพ์เอกสาร: ${new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'long', day: 'numeric' })}`);
 
       const tbody = document.getElementById('a4-report-tbody');
       if (filtered.length === 0) {
@@ -5038,16 +5121,16 @@
         tbody.innerHTML = filtered.map((w, idx) => `
           <tr>
             <td class="border border-black px-2 py-2 text-center">${idx + 1}</td>
-            <td class="border border-black px-2 py-2 text-center font-mono">${w.ticketId}</td>
-            <td class="border border-black px-2 py-2 font-semibold">${w.fullName}</td>
-            <td class="border border-black px-2 py-2 text-center">${w.phoneMasked}</td>
-            <td class="border border-black px-2 py-2">${w.prizeName}</td>
-            <td class="border border-black px-2 py-2 text-center font-semibold">${w.claimStatus}</td>
+            <td class="border border-black px-2 py-2 text-center font-mono">${escapeHtml(w.ticketId)}</td>
+            <td class="border border-black px-2 py-2 font-semibold">${escapeHtml(w.fullName)}</td>
+            <td class="border border-black px-2 py-2 text-center">${escapeHtml(w.phoneMasked)}</td>
+            <td class="border border-black px-2 py-2">${escapeHtml(w.prizeName)}</td>
+            <td class="border border-black px-2 py-2 text-center font-semibold">${escapeHtml(w.claimStatus)}</td>
             <td class="border border-black px-2 py-2 text-center text-stone-400">........................</td>
           </tr>
         `).join('');
       }
-      document.getElementById('a4-summary-footer').textContent = `รวมรายการในเอกสารฉบับนี้ทั้งสิ้น: ${filtered.length} รายการ`;
+      safeSetText('a4-summary-footer', `รวมรายการในเอกสารฉบับนี้ทั้งสิ้น: ${filtered.length} รายการ`);
     }
 
     function exportWinnersToCsv() {
@@ -5070,7 +5153,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `รายงานผู้ได้รับรางวัลงานวัด_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `รายงานผู้ได้รับรางวัลงานวัด_${getThailandDateISO()}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -5093,8 +5176,6 @@
     function generateEventPosterQr() {
       const container = document.getElementById('admin-event-qrcode-box');
       const daySelect = document.getElementById('adminQrDaySelect');
-      const nightBadge = document.getElementById('poster-night-badge');
-      const subCaption = document.getElementById('poster-sub-caption');
       if (!container) return;
 
       const targetUrl = getSelectedPublicQrUrl();
@@ -5102,11 +5183,11 @@
 
       if (dayVal && dayVal !== 'GENERAL') {
         const [dStr, codeStr, nightIdx] = dayVal.split('|');
-        if (nightBadge) nightBadge.textContent = `เฉพาะคืนที่ ${nightIdx} (${formatThaiDate(dStr)})`;
-        if (subCaption) subCaption.textContent = `สแกน QR Code เพื่อลงทะเบียนรับสิทธิ์ประจำคืนที่ ${nightIdx} (รหัส: ${codeStr})`;
+        safeSetText('poster-night-badge', `เฉพาะคืนที่ ${nightIdx} (${formatThaiDate(dStr)})`);
+        safeSetText('poster-sub-caption', `สแกน QR Code เพื่อลงทะเบียนรับสิทธิ์ประจำคืนที่ ${nightIdx} (รหัส: ${codeStr})`);
       } else {
-        if (nightBadge) nightBadge.textContent = 'สแกนฟรี! ลุ้นรับรางวัลใหญ่ทุกคืน';
-        if (subCaption) subCaption.textContent = 'เปิดกล้องมือถือสแกน QR Code เพื่อลงทะเบียนรับหางบัตรดิจิทัล';
+        safeSetText('poster-night-badge', 'สแกนฟรี! ลุ้นรับรางวัลใหญ่ทุกคืน');
+        safeSetText('poster-sub-caption', 'เปิดกล้องมือถือสแกน QR Code เพื่อลงทะเบียนรับหางบัตรดิจิทัล');
       }
 
       container.innerHTML = '';
